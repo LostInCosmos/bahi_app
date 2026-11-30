@@ -192,6 +192,7 @@ class _ReviewScreenState extends State<ReviewScreen> {
     _stale = draft?.stale ?? false;
     _issues = List<ValidationIssue>.from(draft?.issues ?? widget.result.issues);
     _indexIssues();
+    _offerAlreadySaved();
     final inv = draft?.invoice ?? widget.result.invoice;
     sellerName = TextEditingController(text: inv.sellerName);
     sellerGstin = TextEditingController(text: inv.sellerGstin);
@@ -602,6 +603,23 @@ class _ReviewScreenState extends State<ReviewScreen> {
       }
       _rebase = false;
       _error = 'This bill was corrected on another phone. Showing those corrections.';
+    });
+  }
+
+  /// Opening a copy of a saved bill (DAS-207): the same Already saved dialog a
+  /// refused Save shows, so Discard and View are there at once. Leaving keeps
+  /// what was typed, as in _save. An issue stored before the id existed
+  /// carries the sentence only: the dialog then has Discard, without View.
+  void _offerAlreadySaved() {
+    final onDuplicate = widget.onDuplicate;
+    final dup = _issues
+        .where((i) => i.existingInvoiceId != null || (i.field == 'invoice_no' && i.isError && i.message.endsWith('is already saved.')))
+        .firstOrNull;
+    if (onDuplicate == null || dup == null) return;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      Navigator.of(context).pop();
+      onDuplicate(dup.message, dup.existingInvoiceId);
     });
   }
 

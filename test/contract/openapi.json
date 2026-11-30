@@ -2324,6 +2324,17 @@
       ],
       "title": "Candidates"
      },
+     "existing_invoice_id": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Existing Invoice Id"
+     },
      "field": {
       "title": "Field",
       "type": "string"

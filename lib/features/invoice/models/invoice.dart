@@ -326,17 +326,27 @@ class ValidationIssue {
   // as tap-to-fill choices instead of making the shopkeeper retype all 15
   // characters (see backend validation.resolve_gstin_candidates).
   final List<String>? candidates;
+  // Set only on the "Bill X of D is already saved" error (DAS-207): the saved
+  // bill, so the screen can offer View and Discard on opening.
+  final int? existingInvoiceId;
 
-  ValidationIssue({required this.field, required this.severity, required this.message, this.candidates});
+  ValidationIssue({required this.field, required this.severity, required this.message, this.candidates, this.existingInvoiceId});
 
   factory ValidationIssue.fromJson(Map<String, dynamic> json) => ValidationIssue(
         field: json.strReq('field'),
         severity: json.strReq('severity'),
         message: json.strReq('message'),
         candidates: (json['candidates'] as List?)?.cast<String>(),
+        existingInvoiceId: json.integer('existing_invoice_id'),
       );
 
-  Map<String, dynamic> toJson() => {'field': field, 'severity': severity, 'message': message, 'candidates': candidates};
+  Map<String, dynamic> toJson() => {
+        'field': field,
+        'severity': severity,
+        'message': message,
+        'candidates': candidates,
+        if (existingInvoiceId != null) 'existing_invoice_id': existingInvoiceId,
+      };
 
   bool get isError => severity == 'error';
 }
