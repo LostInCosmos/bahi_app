@@ -18,7 +18,9 @@ import '../../folders/models/folder.dart';
 import '../../folders/widgets/folder_widgets.dart';
 import '../data/invoice_api.dart';
 import '../models/invoice.dart';
+import '../../capture/models/bill_search.dart' show normaliseSearch;
 import '../models/purchase_export.dart';
+import '../models/purchase_search.dart';
 import '../widgets/export_options.dart';
 import 'invoice_detail_screen.dart';
 
@@ -33,6 +35,8 @@ class PurchasesScreenState extends State<PurchasesScreen> with TabScreen {
   DateTime? _startDate;
   DateTime? _endDate;
   final _gstinController = TextEditingController();
+  final _searchController = TextEditingController();
+  bool _queryWas = false;
 
   /// The shop's folders and where this tab is in them. With no filter set the
   /// list shows the bills in the current folder; with one set it searches every
@@ -64,10 +68,26 @@ class PurchasesScreenState extends State<PurchasesScreen> with TabScreen {
     _folders.removeListener(_onFoldersChanged);
     _folders.dispose();
     _gstinController.dispose();
+    _searchController.dispose();
     super.dispose();
   }
 
-  bool get _searching => _startDate != null || _endDate != null || _gstinController.text.trim().isNotEmpty;
+  /// What the text box finds, on the loaded bills — no request per keystroke
+  /// (see [matchesPurchaseSearch]).
+  bool get _queryOn => normaliseSearch(_searchController.text).isNotEmpty;
+
+  bool get _searching => _startDate != null || _endDate != null || _gstinController.text.trim().isNotEmpty || _queryOn;
+
+  /// Typing a search needs the bills of every folder, not just the ones listed,
+  /// and clearing it needs the folder list back: the list is fetched again when
+  /// the text starts or stops counting (as on the web).
+  void _onSearchChanged(String _) {
+    setState(() {});
+    if (_queryOn != _queryWas) {
+      _queryWas = _queryOn;
+      unawaited(refresh());
+    }
+  }
 
   void _onFoldersChanged() {
     if (!mounted) return;
@@ -242,6 +262,9 @@ class PurchasesScreenState extends State<PurchasesScreen> with TabScreen {
   @override
   Widget build(BuildContext context) {
     final colors = Theme.of(context).colorScheme;
+    // Once per build, not once per row.
+    final shown = searchPurchases(_invoices, _searchController.text);
+    final total = _searching ? PurchaseTotal.of(shown) : null;
     final header = <Widget>[
       DateRangeButtons(
         start: _startDate,
@@ -252,6 +275,12 @@ class PurchasesScreenState extends State<PurchasesScreen> with TabScreen {
           _startDate = start;
           _endDate = end;
         }),
+      ),
+      const SizedBox(height: Spacing.s),
+      TextField(
+        controller: _searchController,
+        onChanged: _onSearchChanged,
+        decoration: const InputDecoration(labelText: 'Search supplier name or invoice number', prefixIcon: Icon(Icons.search)),
       ),
       const SizedBox(height: Spacing.s),
       TextField(
@@ -298,7 +327,7 @@ class PurchasesScreenState extends State<PurchasesScreen> with TabScreen {
           ),
       ],
       // Not under an error: "No purchases yet" beneath "Could not load" reads as fact.
-      if (_invoices.isEmpty && !_loading && _error == null)
+      if (shown.isEmpty && !_loading && _error == null)
         EmptyHint(
           icon: Icons.inbox_outlined,
           padding: const EdgeInsets.only(top: Spacing.xl),
@@ -308,16 +337,27 @@ class PurchasesScreenState extends State<PurchasesScreen> with TabScreen {
                   ? (_folders.children.isEmpty ? 'No purchases yet' : 'No bills here — open a folder')
                   : 'No bills in this folder',
         ),
+      if (total != null)
+        Card(
+          key: const ValueKey('purchases-total'),
+          child: Padding(
+            padding: const EdgeInsets.all(Spacing.m),
+            child: Row(children: [
+              Expanded(child: Text('${total.vendor != null ? '${total.vendor} · ' : ''}${plural(total.count, 'bill')}')),
+              Text(rupees(total.rupeesTotal), style: amountTextStyle(context)),
+            ]),
+          ),
+        ),
     ];
     return RefreshIndicator(
       onRefresh: refresh,
       // Built as they scroll into view: a shop's purchases run to hundreds.
       child: ListView.builder(
         padding: const EdgeInsets.all(Spacing.l),
-        itemCount: header.length + _invoices.length,
+        itemCount: header.length + shown.length,
         itemBuilder: (context, i) {
           if (i < header.length) return header[i];
-          final inv = _invoices[i - header.length];
+          final inv = shown[i - header.length];
           return _InvoiceRow(
             inv,
             onOpen: () async {
