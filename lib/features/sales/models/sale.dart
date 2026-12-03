@@ -141,6 +141,12 @@ class SaleLineItemDetail {
   final bool loose;
   final String? unitKind;
 
+  /// DAS-214: what the edit form needs to send the line back. Null from a
+  /// server older than the edit route. The discount comes back as rupees
+  /// (the server does not keep whether it was typed as a percent).
+  final int? productBatchId;
+  final Discount? discount;
+
   SaleLineItemDetail({
     required this.productName,
     required this.qty,
@@ -158,7 +164,28 @@ class SaleLineItemDetail {
     this.pack,
     this.loose = false,
     this.unitKind,
+    this.productBatchId,
+    this.discount,
   });
+
+  /// This line as the edit form holds it, or null when the server did not say
+  /// which batch it came from.
+  CartEntry? toCartEntry() {
+    final batch = productBatchId;
+    if (batch == null) return null;
+    return CartEntry(
+      productBatchId: batch,
+      productName: productName,
+      batchNo: batchNo,
+      qty: qty,
+      rate: rate,
+      gstPct: gstPct,
+      discount: discount,
+      loose: loose,
+      unitKind: unitKind,
+      pack: pack,
+    );
+  }
 
   /// "20 tablets", "2 strips", "1 pc": [saleQtyText].
   String get qtyText => saleQtyText(qty, loose: loose, unitKind: unitKind, pack: pack);
@@ -199,7 +226,18 @@ class SaleLineItemDetail {
         pack: json.str('pack'),
         loose: json.str('unit') == 'loose',
         unitKind: json.str('unit_kind'),
+        productBatchId: json.integer('product_batch_id'),
+        discount: parseWireDiscount(json['discount']),
       );
+}
+
+/// A discount as the server sends it: `{"type": "amount", "value": 5}`, or null.
+Discount? parseWireDiscount(Object? raw) {
+  if (raw is! Map) return null;
+  final value = (raw['value'] as num?)?.toDouble();
+  if (value == null || value <= 0) return null;
+  final kind = raw['type'] == 'percentage' ? DiscountKind.percentage : DiscountKind.amount;
+  return Discount(kind, value);
 }
 
 /// One row of GET /sales — the sales-history list.
@@ -210,12 +248,16 @@ class SaleSummary {
   final String? buyerName;
   final double grandTotal;
 
+  /// Changed after it was made (DAS-214). False from an older server.
+  final bool edited;
+
   SaleSummary({
     required this.id,
     required this.saleNo,
     required this.saleDate,
     this.buyerName,
     required this.grandTotal,
+    this.edited = false,
   });
 
   factory SaleSummary.fromJson(Map<String, dynamic> json) => SaleSummary(
@@ -224,6 +266,7 @@ class SaleSummary {
         saleDate: json.dateOnlyReq('sale_date'),
         buyerName: json.str('buyer_name'),
         grandTotal: json.dblReq('grand_total'),
+        edited: json.boolOr('edited'),
       );
 }
 
@@ -269,6 +312,16 @@ class SaleDetail {
   final String? doctorName;
   final PaymentMode? paymentMode;
 
+  /// The whole-sale discount, in rupees (DAS-214); null when there is none.
+  final Discount? discount;
+
+  /// Changed after it was made (DAS-214): how often, when last (UTC), and the
+  /// total before the first edit. Not edited from an older server.
+  final bool edited;
+  final int editCount;
+  final DateTime? lastEditedAt;
+  final double? originalGrandTotal;
+
   SaleDetail({
     required this.id,
     required this.saleNo,
@@ -285,6 +338,11 @@ class SaleDetail {
     this.buyerPhone,
     this.doctorName,
     this.paymentMode,
+    this.discount,
+    this.edited = false,
+    this.editCount = 0,
+    this.lastEditedAt,
+    this.originalGrandTotal,
   });
 
   /// The GST inside [grandTotal].
@@ -309,5 +367,10 @@ class SaleDetail {
         buyerPhone: json.str('buyer_phone'),
         doctorName: json.str('doctor_name'),
         paymentMode: PaymentMode.fromWire(json.str('payment_mode')),
+        discount: parseWireDiscount(json['discount']),
+        edited: json.boolOr('edited'),
+        editCount: json.integer('edit_count') ?? 0,
+        lastEditedAt: json.utc('last_edited_at'),
+        originalGrandTotal: json.dbl('original_grand_total'),
       );
 }

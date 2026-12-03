@@ -495,8 +495,15 @@ class ApiClient {
 
   /// Not retried on its own: a write guarded by a revision (a draft's
   /// `base_rev`) answers 409 to a repeat of one that went through.
-  Future<http.Response> putJson(String path, Object body, {Duration timeout = readTimeout}) =>
-      _send((h) => _http.put(_uri(path), headers: h, body: jsonEncode(body)), json: true, timeout: timeout);
+  ///
+  /// With an [idempotency] key (DAS-214: a sale edit) a repeat of the same
+  /// request carries the same key, so the server applies it once.
+  Future<http.Response> putJson(String path, Object body,
+      {Duration timeout = readTimeout, IdempotencyKey? idempotency}) {
+    final encoded = jsonEncode(body);
+    return _send((h) => _http.put(_uri(path), headers: h, body: encoded),
+        json: true, timeout: timeout, idempotency: idempotency, fingerprint: encoded);
+  }
 
   Future<http.Response> delete(String path) => _send((h) => _http.delete(_uri(path), headers: h));
 

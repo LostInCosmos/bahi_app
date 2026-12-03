@@ -6,6 +6,7 @@ import 'package:share_plus/share_plus.dart';
 import '../../../app/theme/app_theme.dart';
 import '../../../core/api/api_client.dart';
 import '../../../core/utils/format.dart';
+import '../../../core/config/sale_edit.dart';
 import '../../../core/utils/share_file.dart';
 import '../../../core/utils/snack.dart';
 import '../../../core/widgets/busy_button.dart';
@@ -17,6 +18,7 @@ import '../data/sale_api.dart';
 import '../data/sale_bill_pdf.dart';
 import '../models/sale.dart';
 import '../widgets/totals_card.dart';
+import 'sale_review_screen.dart';
 
 /// Completing the sale is the one moment stock actually leaves inventory —
 /// this screen only ever displays what already happened, nothing here is
@@ -86,6 +88,24 @@ class _SaleReceiptScreenState extends State<SaleReceiptScreen> {
     return buildSaleBillPdf(sale, shop, await BillFonts.load());
   }
 
+  /// Edit this bill (DAS-214): the review form filled in from it. Back comes
+  /// the server's answer; the receipt is loaded again and says what went
+  /// beyond stock.
+  Future<void> _edit() async {
+    final sale = _sale;
+    if (sale == null) return;
+    final cart = [for (final li in sale.lineItems) li.toCartEntry()!];
+    final result = await Navigator.of(context)
+        .push<Map<String, dynamic>>(MaterialPageRoute(builder: (_) => SaleReviewScreen(cart: cart, editing: sale)));
+    if (result == null || !mounted) return;
+    final oversold = result['oversold'];
+    final names = oversold is List ? [for (final o in oversold) if (o is Map) '${o['product_name']}'] : <String>[];
+    context.say(names.isEmpty
+        ? 'Bill updated.'
+        : 'Bill updated. ${names.join(', ')} went beyond stock; stock is now 0.');
+    await _load();
+  }
+
   /// [anchor] is the tapped button's context: on iPad the share sheet is a
   /// popover pointing at it (DAS-135); elsewhere it is ignored.
   Future<void> _shareBill(BuildContext anchor) =>
@@ -153,6 +173,12 @@ class _SaleReceiptScreenState extends State<SaleReceiptScreen> {
                     Icon(Icons.check_circle, color: Theme.of(context).colorScheme.primary, size: 40),
                     const SizedBox(height: Spacing.s),
                     Text('${sale.saleNo} • ${sale.saleDate}'),
+                    if (sale.edited)
+                      Text(
+                        key: const ValueKey('receipt-edited'),
+                        sale.lastEditedAt == null ? 'Edited' : 'Edited · ${shortDate(sale.lastEditedAt!.toLocal())}',
+                        style: Theme.of(context).textTheme.bodySmall,
+                      ),
                   ]),
                 ),
                 const SizedBox(height: Spacing.l),
@@ -188,6 +214,12 @@ class _SaleReceiptScreenState extends State<SaleReceiptScreen> {
                   total: sale.grandTotal,
                   totalLabel: 'Total paid',
                 ),
+                if (sale.edited && sale.originalGrandTotal != null)
+                  Padding(
+                    padding: const EdgeInsets.only(top: Spacing.xs),
+                    child: Text('Was ${rupees(sale.originalGrandTotal!)} before the edit',
+                        key: const ValueKey('receipt-was'), style: Theme.of(context).textTheme.bodySmall),
+                  ),
                 const SizedBox(height: Spacing.l),
                 if (_missingShopDetails && !_nudgeDismissed) ...[
                   _ShopDetailsNudge(
@@ -225,6 +257,17 @@ class _SaleReceiptScreenState extends State<SaleReceiptScreen> {
                   ),
                 ]),
                 const SizedBox(height: Spacing.s),
+                // Off until the GST practitioner confirms (kSaleEditEnabled), and
+                // never for a bill whose lines the server did not describe fully.
+                if (kSaleEditEnabled && sale.lineItems.every((li) => li.productBatchId != null)) ...[
+                  OutlinedButton.icon(
+                    key: const ValueKey('receipt-edit'),
+                    onPressed: _edit,
+                    icon: const Icon(Icons.edit_outlined),
+                    label: const Text('Edit sale'),
+                  ),
+                  const SizedBox(height: Spacing.s),
+                ],
                 OutlinedButton(
                   onPressed: () => Navigator.of(context).pop(),
                   child: Text(widget.primaryActionLabel),

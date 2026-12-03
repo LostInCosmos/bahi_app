@@ -4,6 +4,7 @@ import '../../../app/theme/app_theme.dart';
 import '../../../core/api/api_client.dart';
 import '../../../core/utils/format.dart';
 import '../../../core/widgets/busy_button.dart';
+import '../../../core/widgets/confirm_dialog.dart';
 import '../../../core/widgets/inline_message.dart';
 import '../../inventory/data/product_catalog.dart';
 import '../data/sale_api.dart';
@@ -14,6 +15,7 @@ import '../widgets/cart_line_editor.dart';
 import '../widgets/discount_field.dart';
 import '../widgets/stock_note.dart';
 import '../widgets/totals_card.dart';
+import 'sale_add_item_page.dart';
 import '../../../core/api/idempotency.dart';
 
 /// Buyer GSTIN stays optional and out of the way — needed for a business
@@ -22,9 +24,15 @@ import '../../../core/api/idempotency.dart';
 /// Pops with the new sale's id on success, or null if the user backed out.
 /// Either way `cart` (owned by [SalesScreen]) may have been mutated in place
 /// by row removals and edits — the caller re-renders off the same list either way.
+///
+/// With [editing] (DAS-214) it changes a saved sale instead: filled in from it,
+/// the bill number and (unless picked) the date kept, "Save changes" sends the
+/// whole bill to PUT /sales/{id}, and it pops with the server's answer (a map:
+/// `sale_id`, `oversold`, ...) or null.
 class SaleReviewScreen extends StatefulWidget {
   final List<CartEntry> cart;
-  const SaleReviewScreen({super.key, required this.cart});
+  final SaleDetail? editing;
+  const SaleReviewScreen({super.key, required this.cart, this.editing});
 
   @override
   State<SaleReviewScreen> createState() => _SaleReviewScreenState();
@@ -50,6 +58,72 @@ class _SaleReviewScreenState extends State<SaleReviewScreen> {
   DiscountKind _saleDiscountKind = DiscountKind.amount;
   String? _message;
   bool _saving = false;
+
+  SaleDetail? get _editing => widget.editing;
+
+  @override
+  void initState() {
+    super.initState();
+    final e = _editing;
+    if (e == null) return;
+    _buyerNameController.text = e.buyerName ?? '';
+    _buyerGstinController.text = e.buyerGstin ?? '';
+    _buyerPhoneController.text = e.buyerPhone ?? '';
+    _doctorController.text = e.doctorName ?? '';
+    _paymentMode = e.paymentMode ?? PaymentMode.cash;
+    final d = e.discount;
+    if (d != null) _saleDiscountController.text = numText(d.value);
+    _openedAs = _signature();
+    // Back's question follows the typing: rebuild so PopScope sees the change.
+    for (final c in [_buyerNameController, _buyerGstinController, _buyerPhoneController, _doctorController]) {
+      c.addListener(_typed);
+    }
+  }
+
+  void _typed() {
+    if (mounted && _changed != _askedAboutChange) setState(() => _askedAboutChange = _changed);
+  }
+
+  bool _askedAboutChange = false;
+
+  /// What the form held when it opened (edit mode): back asks first once it differs.
+  String _openedAs = '';
+
+  /// Everything the shopkeeper can change on this form, as one string.
+  String _signature() => [
+        for (final c in widget.cart) '${c.productBatchId}/${c.qty}/${c.rate}/${c.discount?.kind.wire}${c.discount?.value}',
+        _buyerNameController.text,
+        _buyerGstinController.text,
+        _buyerPhoneController.text,
+        _doctorController.text,
+        _saleDiscountController.text,
+        _saleDiscountKind.wire,
+        _paymentMode.wire,
+        '$_saleDate',
+      ].join('|');
+
+  bool get _changed => _editing != null && !_saving && _signature() != _openedAs;
+
+  Future<void> _askDiscard() async {
+    final leave = await showConfirmDialog(
+      context,
+      title: 'Discard changes?',
+      message: 'The bill stays as it was saved.',
+      confirmLabel: 'Discard',
+      cancelLabel: 'Keep editing',
+      destructive: true,
+    );
+    if (leave && mounted) Navigator.of(context).pop();
+  }
+
+  /// The bill's own day and the days it may move to: its month, up to today.
+  DateTime get _originalDate => DateTime.parse(_editing!.saleDate);
+  ({DateTime first, DateTime last}) _editWindow(DateTime today) {
+    final o = _originalDate;
+    final monthEnd = DateTime(o.year, o.month + 1, 0);
+    final day = DateTime(today.year, today.month, today.day);
+    return (first: DateTime(o.year, o.month, 1), last: monthEnd.isAfter(day) ? day : monthEnd);
+  }
 
   @override
   void dispose() {
@@ -80,7 +154,7 @@ class _SaleReviewScreenState extends State<SaleReviewScreen> {
 
   void _remove(int index) {
     setState(() => widget.cart.removeAt(index));
-    if (widget.cart.isEmpty) Navigator.of(context).pop();
+    if (widget.cart.isEmpty && _editing == null) Navigator.of(context).pop();
   }
 
   /// How the server refuses a batch that no longer exists: `batch 12 not found`.
@@ -99,6 +173,12 @@ class _SaleReviewScreenState extends State<SaleReviewScreen> {
     });
   }
 
+  Future<void> _addItem() async {
+    final entry = await Navigator.of(context).push<CartEntry>(MaterialPageRoute(builder: (_) => const SaleAddItemPage()));
+    if (entry == null || !mounted) return;
+    setState(() => widget.cart.add(entry));
+  }
+
   Future<void> _complete() async {
     if (_saving || widget.cart.isEmpty) return;
     setState(() {
@@ -109,6 +189,24 @@ class _SaleReviewScreenState extends State<SaleReviewScreen> {
       _dateError = null;
     });
     try {
+      final editing = _editing;
+      if (editing != null) {
+        final result = await ApiClient.instance.editSale(
+          editing.id,
+          buyerName: _buyerNameController.text.trim(),
+          buyerGstin: _buyerGstinController.text.trim(),
+          buyerPhone: _buyerPhoneController.text.trim(),
+          doctorName: _doctorController.text.trim(),
+          paymentMode: _paymentMode,
+          saleDate: _saleDate,
+          lineItems: widget.cart,
+          discount: _saleDiscount,
+          idempotency: _saleKey,
+        );
+        if (!mounted) return;
+        Navigator.of(context).pop(result);
+        return;
+      }
       final result = await ApiClient.instance.createSale(
         buyerName: _buyerNameController.text.trim(),
         buyerGstin: _buyerGstinController.text.trim(),
@@ -133,6 +231,8 @@ class _SaleReviewScreenState extends State<SaleReviewScreen> {
             'Change the date or the batch.');
       } else if (e.statusCode == 422 && detail is String && e.field == 'sale_date') {
         setState(() => _dateError = detail);
+      } else if (detail is Map && detail['error'] == 'date_outside_month') {
+        setState(() => _dateError = '${detail['message'] ?? 'A bill can only move within its own month.'}');
       } else if (detail is Map && detail['error'] == 'insufficient_stock') {
         setState(() => _message = 'Not enough stock for ${detail['product_name']}: '
             'requested ${detail['requested']}, available ${detail['available']}.');
@@ -147,10 +247,10 @@ class _SaleReviewScreenState extends State<SaleReviewScreen> {
       } else if (detail is Map && detail['error'] == 'bad_discount') {
         setState(() => _message = 'The discount is more than the amount it is taken from. Check it and try again.');
       } else {
-        setState(() => _message = 'Sale failed: $e');
+        setState(() => _message = '${_editing == null ? 'Sale' : 'The edit'} failed: $e');
       }
     } catch (e) {
-      if (mounted) setState(() => _message = 'Sale failed: $e');
+      if (mounted) setState(() => _message = '${_editing == null ? 'Sale' : 'The edit'} failed: $e');
     } finally {
       if (mounted) setState(() => _saving = false);
     }
@@ -159,12 +259,36 @@ class _SaleReviewScreenState extends State<SaleReviewScreen> {
   @override
   Widget build(BuildContext context) {
     final totals = _totals;
-    return Scaffold(
-      appBar: AppBar(title: const Text('Review sale')),
+    return PopScope(
+      canPop: !_changed,
+      onPopInvokedWithResult: (didPop, _) {
+        if (!didPop) _askDiscard();
+      },
+      child: Scaffold(
+      appBar: AppBar(title: Text(_editing == null ? 'Review sale' : 'Edit sale ${_editing!.saleNo}')),
       body: ListView(
         padding: const EdgeInsets.all(Spacing.l),
         children: [
+          if (_editing != null) ...[
+            Card(
+              key: const ValueKey('edit-sale-note'),
+              child: Padding(
+                padding: const EdgeInsets.all(Spacing.m),
+                child: Text('You are changing a saved bill. The bill number stays ${_editing!.saleNo} and the '
+                    'earlier version is kept. Discounts are kept as fixed rupee amounts: if you change a quantity, '
+                    'check the discount.'),
+              ),
+            ),
+            const SizedBox(height: Spacing.s),
+          ],
           for (var i = 0; i < widget.cart.length; i++) _cartRow(context, i, totals),
+          if (_editing != null)
+            TextButton.icon(
+              key: const ValueKey('edit-sale-add-item'),
+              onPressed: _addItem,
+              icon: const Icon(Icons.add_circle_outline),
+              label: const Text('Add item'),
+            ),
           const SizedBox(height: Spacing.s),
           DiscountField(
             label: 'Discount on whole sale',
@@ -230,10 +354,11 @@ class _SaleReviewScreenState extends State<SaleReviewScreen> {
           BusyFilledButton(
             busy: _saving,
             onPressed: widget.cart.isEmpty || totals.hasError ? null : _complete,
-            label: 'Complete sale',
+            label: _editing == null ? 'Complete sale' : 'Save changes',
           ),
         ],
       ),
+),
     );
   }
 
@@ -241,7 +366,8 @@ class _SaleReviewScreenState extends State<SaleReviewScreen> {
   /// day for now (the user), never a future one; see sale_date.dart.
   Widget _saleDateRow(BuildContext context) {
     final today = DateTime.now();
-    final shown = _saleDate ?? today;
+    final editing = _editing != null;
+    final shown = _saleDate ?? (editing ? _originalDate : today);
     final theme = Theme.of(context);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -252,7 +378,9 @@ class _SaleReviewScreenState extends State<SaleReviewScreen> {
             key: const ValueKey('sale-date'),
             leading: const Icon(Icons.event_rounded),
             title: const Text('Sale date'),
-            subtitle: Text('${shortDate(shown)} · ${_saleDate == null ? 'today' : 'changed'}'),
+            subtitle: Text(editing
+                ? '${shortDate(shown)} · ${_saleDate == null ? 'same month only' : 'changed'}'
+                : '${shortDate(shown)} · ${_saleDate == null ? 'today' : 'changed'}'),
             trailing: _saleDate == null
                 ? const Icon(Icons.edit_calendar_rounded)
                 : TextButton(
@@ -260,10 +388,10 @@ class _SaleReviewScreenState extends State<SaleReviewScreen> {
                       _saleDate = null;
                       _dateError = null;
                     }),
-                    child: const Text('Use today'),
+                    child: Text(editing ? 'Keep date' : 'Use today'),
                   ),
             onTap: () async {
-              final window = saleDateWindow(today);
+              final window = editing ? _editWindow(today) : saleDateWindow(today);
               final picked = await showDatePicker(
                 context: context,
                 initialDate: shown,
@@ -273,7 +401,7 @@ class _SaleReviewScreenState extends State<SaleReviewScreen> {
               );
               if (picked == null || !mounted) return;
               setState(() {
-                _saleDate = sameDay(picked, today) ? null : picked;
+                _saleDate = editing ? (sameDay(picked, _originalDate) ? null : picked) : (sameDay(picked, today) ? null : picked);
                 _dateError = null;
               });
             },
