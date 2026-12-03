@@ -4,6 +4,7 @@ import '../../../app/theme/app_theme.dart';
 import '../../../core/api/api_client.dart';
 import '../../../core/utils/format.dart';
 import '../../../core/widgets/busy_button.dart';
+import '../../../core/widgets/confirm_dialog.dart';
 import '../../../core/widgets/inline_message.dart';
 import '../../inventory/data/product_catalog.dart';
 import '../data/sale_api.dart';
@@ -72,6 +73,47 @@ class _SaleReviewScreenState extends State<SaleReviewScreen> {
     _paymentMode = e.paymentMode ?? PaymentMode.cash;
     final d = e.discount;
     if (d != null) _saleDiscountController.text = numText(d.value);
+    _openedAs = _signature();
+    // Back's question follows the typing: rebuild so PopScope sees the change.
+    for (final c in [_buyerNameController, _buyerGstinController, _buyerPhoneController, _doctorController]) {
+      c.addListener(_typed);
+    }
+  }
+
+  void _typed() {
+    if (mounted && _changed != _askedAboutChange) setState(() => _askedAboutChange = _changed);
+  }
+
+  bool _askedAboutChange = false;
+
+  /// What the form held when it opened (edit mode): back asks first once it differs.
+  String _openedAs = '';
+
+  /// Everything the shopkeeper can change on this form, as one string.
+  String _signature() => [
+        for (final c in widget.cart) '${c.productBatchId}/${c.qty}/${c.rate}/${c.discount?.kind.wire}${c.discount?.value}',
+        _buyerNameController.text,
+        _buyerGstinController.text,
+        _buyerPhoneController.text,
+        _doctorController.text,
+        _saleDiscountController.text,
+        _saleDiscountKind.wire,
+        _paymentMode.wire,
+        '$_saleDate',
+      ].join('|');
+
+  bool get _changed => _editing != null && !_saving && _signature() != _openedAs;
+
+  Future<void> _askDiscard() async {
+    final leave = await showConfirmDialog(
+      context,
+      title: 'Discard changes?',
+      message: 'The bill stays as it was saved.',
+      confirmLabel: 'Discard',
+      cancelLabel: 'Keep editing',
+      destructive: true,
+    );
+    if (leave && mounted) Navigator.of(context).pop();
   }
 
   /// The bill's own day and the days it may move to: its month, up to today.
@@ -217,7 +259,12 @@ class _SaleReviewScreenState extends State<SaleReviewScreen> {
   @override
   Widget build(BuildContext context) {
     final totals = _totals;
-    return Scaffold(
+    return PopScope(
+      canPop: !_changed,
+      onPopInvokedWithResult: (didPop, _) {
+        if (!didPop) _askDiscard();
+      },
+      child: Scaffold(
       appBar: AppBar(title: Text(_editing == null ? 'Review sale' : 'Edit sale ${_editing!.saleNo}')),
       body: ListView(
         padding: const EdgeInsets.all(Spacing.l),
@@ -311,6 +358,7 @@ class _SaleReviewScreenState extends State<SaleReviewScreen> {
           ),
         ],
       ),
+),
     );
   }
 

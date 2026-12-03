@@ -183,4 +183,39 @@ void main() {
     expect(find.text('A bill can only move within its own month.'), findsOneWidget);
     expect(find.text('Edit sale S-0142'), findsOneWidget, reason: 'still on the form, what was typed kept');
   });
+
+  testWidgets('back asks "Discard changes?" only once something changed', (tester) async {
+    final server = _Server();
+    await _open(tester, server);
+    Future<void> openForm() async {
+      await http.runWithClient(() async {
+        await tester.tap(find.byKey(const ValueKey('receipt-edit')));
+        await tester.pumpAndSettle();
+      }, () => server.client);
+    }
+
+    // Untouched: back leaves at once.
+    await openForm();
+    await tester.pageBack();
+    await tester.pumpAndSettle();
+    expect(find.text('Discard changes?'), findsNothing);
+    expect(find.text('Edit sale'), findsOneWidget, reason: 'back on the receipt');
+
+    // Changed: back asks. Keep editing stays, Discard leaves, nothing saved.
+    await openForm();
+    await tester.enterText(find.widgetWithText(TextField, 'Ramesh'), 'Suresh');
+    await tester.pump();
+    await tester.pageBack();
+    await tester.pumpAndSettle();
+    expect(find.text('Discard changes?'), findsOneWidget);
+    await tester.tap(find.text('Keep editing'));
+    await tester.pumpAndSettle();
+    expect(find.text('Edit sale S-0142'), findsOneWidget);
+    await tester.pageBack();
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Discard'));
+    await tester.pumpAndSettle();
+    expect(find.text('Edit sale S-0142'), findsNothing);
+    expect(server.put, isNull);
+  });
 }
