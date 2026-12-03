@@ -18,9 +18,68 @@ extension SaleApi on ApiClient {
     Discount? discount,
     IdempotencyKey? idempotency,
   }) async {
-    String? orNull(String? v) => (v == null || v.isEmpty) ? null : v;
     // Keyed: a sale whose answer was lost is sent again, not made twice.
-    final res = await postJson('/sales', idempotency: idempotency, {
+    final res = await postJson(
+        '/sales',
+        idempotency: idempotency,
+        _saleBody(
+          buyerName: buyerName,
+          buyerGstin: buyerGstin,
+          buyerPhone: buyerPhone,
+          doctorName: doctorName,
+          paymentMode: paymentMode,
+          saleDate: saleDate,
+          lineItems: lineItems,
+          discount: discount,
+        ));
+    return ApiClient.jsonObject(res);
+  }
+
+  /// DAS-214: PUT /sales/{id} REPLACES the sale, so this is the whole bill as
+  /// it should now be, not what changed. Answers `{sale_id, sale_no,
+  /// grand_total, total_discount, oversold, edited, edit_count}`. [saleDate]
+  /// null keeps the bill's date; the server refuses another month
+  /// (`date_outside_month`). Stock below 0 is floored, never refused.
+  Future<Map<String, dynamic>> editSale(
+    int saleId, {
+    String? buyerName,
+    String? buyerGstin,
+    String? buyerPhone,
+    String? doctorName,
+    PaymentMode? paymentMode,
+    DateTime? saleDate,
+    required List<CartEntry> lineItems,
+    Discount? discount,
+    IdempotencyKey? idempotency,
+  }) async {
+    final res = await putJson(
+        '/sales/$saleId',
+        idempotency: idempotency,
+        _saleBody(
+          buyerName: buyerName,
+          buyerGstin: buyerGstin,
+          buyerPhone: buyerPhone,
+          doctorName: doctorName,
+          paymentMode: paymentMode,
+          saleDate: saleDate,
+          lineItems: lineItems,
+          discount: discount,
+        ));
+    return ApiClient.jsonObject(res);
+  }
+
+  static Map<String, dynamic> _saleBody({
+    String? buyerName,
+    String? buyerGstin,
+    String? buyerPhone,
+    String? doctorName,
+    PaymentMode? paymentMode,
+    DateTime? saleDate,
+    required List<CartEntry> lineItems,
+    Discount? discount,
+  }) {
+    String? orNull(String? v) => (v == null || v.isEmpty) ? null : v;
+    return {
       'buyer_name': orNull(buyerName),
       'buyer_gstin': orNull(buyerGstin),
       // DAS-150. The server cleans the phone to 10 digits and refuses anything
@@ -35,7 +94,8 @@ extension SaleApi on ApiClient {
       if (saleDate != null) 'sale_date': isoDate(saleDate),
       // `rate` is GST-inclusive and a discount is sent as typed; the server
       // converts it to rupees and decides every total (DAS-111).
-      if (Discount.wireOf(discount) != null) 'discount': Discount.wireOf(discount),
+      if (Discount.wireOf(discount) != null)
+        'discount': Discount.wireOf(discount),
       // A line may ask for more than its batch holds (DAS-111): the shopkeeper
       // was told on the phone, and the server floors the batch at 0 and records
       // the shortfall. An older server ignores this and refuses as before.
@@ -48,22 +108,27 @@ extension SaleApi on ApiClient {
                 if (c.loose) 'unit': 'loose',
                 'qty': c.qty,
                 'rate': c.rate,
-                if (Discount.wireOf(c.discount) != null) 'discount': Discount.wireOf(c.discount),
+                if (Discount.wireOf(c.discount) != null)
+                  'discount': Discount.wireOf(c.discount),
               })
           .toList(),
-    });
-    return ApiClient.jsonObject(res);
+    };
   }
 
   Future<SaleDetail> getSaleDetail(int saleId) async =>
       SaleDetail.fromJson(ApiClient.jsonObject(await get('/sales/$saleId')));
 
-  Future<List<SaleSummary>> listSales({String? startDate, String? endDate}) async {
-    final res = await get('/sales', query: ApiClient.dateRange(startDate, endDate));
+  Future<List<SaleSummary>> listSales(
+      {String? startDate, String? endDate}) async {
+    final res =
+        await get('/sales', query: ApiClient.dateRange(startDate, endDate));
     return ApiClient.listOf(res, SaleSummary.fromJson);
   }
 
-  Future<Uint8List> exportSalesExcel({String? startDate, String? endDate}) async => (await get('/export/sales-excel',
-          query: ApiClient.dateRange(startDate, endDate), timeout: ApiClient.transferTimeout))
-      .bodyBytes;
+  Future<Uint8List> exportSalesExcel(
+          {String? startDate, String? endDate}) async =>
+      (await get('/export/sales-excel',
+              query: ApiClient.dateRange(startDate, endDate),
+              timeout: ApiClient.transferTimeout))
+          .bodyBytes;
 }

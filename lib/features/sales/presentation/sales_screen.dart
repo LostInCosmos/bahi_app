@@ -179,7 +179,7 @@ class SalesScreenState extends State<SalesScreen> with TabScreen {
     showModalBottomSheet(
       context: context,
       isScrollControlled: true,
-      builder: (ctx) => _BatchPickerSheet(
+      builder: (ctx) => BatchPickerSheet(
         product: p,
         onAdd: (entry) {
           setState(() => _cart.add(entry));
@@ -466,17 +466,17 @@ class SalesScreenState extends State<SalesScreen> with TabScreen {
 /// "suggested", never forced — a customer asking for a longer-dated pack is
 /// common enough that overriding it needs to be one tap), a quantity and a
 /// price, then add that line to the cart.
-class _BatchPickerSheet extends StatefulWidget {
+class BatchPickerSheet extends StatefulWidget {
   /// The product tapped: its name shows at once, before its batches arrive.
   final ProductSummary product;
   final void Function(CartEntry entry) onAdd;
-  const _BatchPickerSheet({required this.product, required this.onAdd});
+  const BatchPickerSheet({super.key, required this.product, required this.onAdd});
 
   @override
-  State<_BatchPickerSheet> createState() => _BatchPickerSheetState();
+  State<BatchPickerSheet> createState() => BatchPickerSheetState();
 }
 
-class _BatchPickerSheetState extends State<_BatchPickerSheet> {
+class BatchPickerSheetState extends State<BatchPickerSheet> {
   ProductDetail? _detail;
   String? _error;
   final Map<int, TextEditingController> _qtyControllers = {};

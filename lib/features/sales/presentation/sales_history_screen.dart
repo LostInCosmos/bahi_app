@@ -153,7 +153,7 @@ class _SaleRow extends StatelessWidget {
                   children: [
                     Text('${s.saleNo}${s.buyerName != null ? ' — ${s.buyerName}' : ''}',
                         style: const TextStyle(fontWeight: FontWeight.w600), overflow: TextOverflow.ellipsis),
-                    Text(s.saleDate,
+                    Text(s.edited ? '${s.saleDate} · Edited' : s.saleDate,
                         style: Theme.of(context).textTheme.bodySmall?.copyWith(color: colors.onSurfaceVariant)),
                   ],
                 ),
