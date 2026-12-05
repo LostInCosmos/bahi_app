@@ -251,10 +251,12 @@ void main() {
         (tester) async {
       await tester.binding.setSurfaceSize(const Size(800, 600));
       final server = MockClient((req) async {
-        if (req.url.path != '/customers')
+        if (req.url.path != '/customers') {
           return _json({'detail': 'unexpected'}, 404);
-        if (req.url.queryParameters['q'] == 'x')
+        }
+        if (req.url.queryParameters['q'] == 'x') {
           return _json({'detail': 'down'}, 500);
+        }
         return _json(
             [for (var i = 0; i < 12; i++) _row(i + 1, 'Cust $i', null)]);
       });

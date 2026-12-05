@@ -74,8 +74,9 @@ void main() {
     await $('Typed Only').waitUntilVisible();
     await steps.shot('auto-created-customer');
     await searchCustomers($, 'E2E ASHA');
-    await $('E2E ASHA').waitUntilVisible();
-    await $('E2E ASHA').tap();
+    await $(Card).containing('E2E ASHA').waitUntilVisible();
+    await hideKeyboard($);
+    await $(Card).containing('E2E ASHA').tap(); // the row, not the search box that holds the same words
 
     // --- the customer's page: prescription and bill ---------------------------
     await $('Prescriptions').waitUntilVisible();
@@ -86,7 +87,7 @@ void main() {
 
     // Open the bill's receipt, then the prescription.
     await $(find.textContaining('with prescription')).tap();
-    await $(find.textContaining('× 1 pcs')).waitUntilVisible(timeout: const Duration(seconds: 30));
+    await $(find.textContaining('× 1 pc')).waitUntilVisible(timeout: const Duration(seconds: 30));
     await steps.shot('bill-receipt');
 
     // Edit sale: it keeps the customer; then remove the customer (unlink).

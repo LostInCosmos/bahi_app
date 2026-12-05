@@ -146,6 +146,15 @@ class _CustomerDetailScreenState extends State<CustomerDetailScreen> {
     }
   }
 
+  /// A bill can be edited from its receipt (its customer, its total), so the
+  /// page reads again when the receipt closes.
+  Future<void> _openBill(CustomerSale sale) async {
+    await Navigator.of(context).push(MaterialPageRoute(
+        builder: (_) =>
+            SaleReceiptScreen(saleId: sale.id, primaryActionLabel: 'Close')));
+    if (mounted) unawaited(_load());
+  }
+
   @override
   Widget build(BuildContext context) {
     final c = _customer;
@@ -198,7 +207,7 @@ class _CustomerDetailScreenState extends State<CustomerDetailScreen> {
         const SectionTitle('Bills'),
         if (_sales.isEmpty && !_loading)
           const EmptyHint(icon: Icons.receipt_outlined, text: 'No bills yet'),
-        for (final s in _sales) _BillRow(sale: s),
+        for (final s in _sales) _BillRow(sale: s, onTap: () => _openBill(s)),
         if (_moreSales)
           Center(
             child: TextButton(
@@ -232,7 +241,8 @@ class _CustomerDetailScreenState extends State<CustomerDetailScreen> {
 
 class _BillRow extends StatelessWidget {
   final CustomerSale sale;
-  const _BillRow({required this.sale});
+  final VoidCallback onTap;
+  const _BillRow({required this.sale, required this.onTap});
 
   @override
   Widget build(BuildContext context) {
@@ -242,9 +252,7 @@ class _BillRow extends StatelessWidget {
       child: Card(
         child: InkWell(
           borderRadius: BorderRadius.circular(AppRadius.card),
-          onTap: () => Navigator.of(context).push(MaterialPageRoute(
-              builder: (_) => SaleReceiptScreen(
-                  saleId: sale.id, primaryActionLabel: 'Close'))),
+          onTap: onTap,
           child: Padding(
             padding: const EdgeInsets.all(Spacing.m),
             child: Row(children: [
