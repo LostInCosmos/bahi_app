@@ -142,7 +142,11 @@ class _CustomersScreenState extends State<CustomersScreen> {
                 hintText: 'Search name or phone'),
             onChanged: (_) {
               _debounce?.cancel();
-              _debounce = Timer(const Duration(milliseconds: 250), _load);
+              _debounce = Timer(const Duration(milliseconds: 250), () {
+                // A new search starts at its first match, not where the last list was scrolled to.
+                if (_scroll.hasClients) _scroll.jumpTo(0);
+                unawaited(_load());
+              });
             },
           ),
         ),
@@ -169,16 +173,26 @@ class _CustomersScreenState extends State<CustomersScreen> {
                     controller: _scroll,
                     padding: const EdgeInsets.fromLTRB(
                         Spacing.l, Spacing.s, Spacing.l, 88),
-                    itemCount: _rows.length + 1,
-                    itemBuilder: (_, i) => i < _rows.length
-                        ? CustomerRow(
-                            customer: _rows[i], onTap: () => _open(_rows[i]))
-                        : _loadingMore
-                            ? const Center(
-                                child: Padding(
-                                    padding: EdgeInsets.all(Spacing.m),
-                                    child: CircularProgressIndicator()))
-                            : ErrorText(_error),
+                    // A failure sits above the rows it left in place, so a search that
+                    // could not run is never mistaken for its results.
+                    itemCount: _rows.length + 1 + (_error != null ? 1 : 0),
+                    itemBuilder: (_, k) {
+                      if (_error != null && k == 0) {
+                        return ErrorText(_error,
+                            padding: const EdgeInsets.only(bottom: Spacing.s));
+                      }
+                      final i = k - (_error != null ? 1 : 0);
+                      if (i < _rows.length) {
+                        return CustomerRow(
+                            customer: _rows[i], onTap: () => _open(_rows[i]));
+                      }
+                      return _loadingMore
+                          ? const Center(
+                              child: Padding(
+                                  padding: EdgeInsets.all(Spacing.m),
+                                  child: CircularProgressIndicator()))
+                          : const SizedBox.shrink();
+                    },
                   ),
           ),
         ),

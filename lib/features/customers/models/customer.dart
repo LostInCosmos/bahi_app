@@ -114,12 +114,18 @@ class CustomerSale {
       );
 }
 
-/// A phone as the server keeps it: 10 digits, or null when what was typed is
-/// not one (a leading 91 is dropped).
+/// A phone as the server keeps it: digits only, 6 to 15 (a leading `+` or
+/// `00` is dropped), or null when what was typed is not one. `+91`, `91` or `0`
+/// in front of ten digits folds to the ten, as on the server, so an Indian
+/// number is the same customer however it was typed.
 String? cleanPhone(String? text) {
-  final digits = (text ?? '').replaceAll(RegExp(r'\D'), '');
-  final ten = digits.length > 10 && digits.startsWith('91')
-      ? digits.substring(2)
-      : digits;
-  return ten.length == 10 ? ten : null;
+  var digits = (text ?? '').replaceAll(RegExp(r'\D'), '');
+  if (digits.startsWith('00')) digits = digits.substring(2);
+  for (final prefix in const ['91', '0']) {
+    if (digits.startsWith(prefix) && digits.length == prefix.length + 10) {
+      digits = digits.substring(prefix.length);
+      break;
+    }
+  }
+  return digits.length >= 6 && digits.length <= 15 ? digits : null;
 }

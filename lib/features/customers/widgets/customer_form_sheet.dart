@@ -8,7 +8,7 @@ import '../data/customer_api.dart';
 import '../models/customer.dart';
 
 /// Makes a customer, or edits [existing]. Pops the saved [Customer], or null
-/// on Cancel. A name alone is allowed; a phone must be 10 digits.
+/// on Cancel. A name alone is allowed; a phone is 6 to 15 digits (country code optional).
 class CustomerFormSheet extends StatefulWidget {
   final Customer? existing;
   final String initialName;
@@ -46,7 +46,7 @@ class _CustomerFormSheetState extends State<CustomerFormSheet> {
     final typedPhone = _phone.text.trim();
     final phone = cleanPhone(typedPhone);
     if (typedPhone.isNotEmpty && phone == null) {
-      setState(() => _error = 'Enter a 10-digit phone number.');
+      setState(() => _error = 'Enter a phone number of 6 to 15 digits (country code optional).');
       return;
     }
     if (_name.text.trim().isEmpty && phone == null) {

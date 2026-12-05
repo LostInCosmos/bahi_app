@@ -78,11 +78,16 @@ void main() {
       expect(const Prescription(id: 1, customerId: 1).label, 'Prescription');
     });
 
-    test('cleanPhone keeps ten digits, drops a leading 91, refuses the rest',
+    test('cleanPhone keeps 6 to 15 digits and folds an Indian prefix to ten',
         () {
       expect(cleanPhone('98765 43210'), '9876543210');
       expect(cleanPhone('+91 98765-43210'), '9876543210');
+      expect(cleanPhone('09876543210'), '9876543210');
+      expect(cleanPhone('+971 50 123 4567'), '971501234567');
+      expect(cleanPhone('00971501234567'), '971501234567');
+      expect(cleanPhone('123456'), '123456');
       expect(cleanPhone('12345'), isNull);
+      expect(cleanPhone('1234567890123456'), isNull);
       expect(cleanPhone(''), isNull);
     });
   });
@@ -238,6 +243,33 @@ void main() {
         expect(find.text('2026-11-20 · Dr Mehta'), findsOneWidget);
         expect(find.text('S-0011'), findsOneWidget);
         expect(find.textContaining('with prescription'), findsOneWidget);
+      }, () => server);
+    });
+
+    testWidgets(
+        'a search that fails says so above the rows it left, and a new search starts at the top',
+        (tester) async {
+      await tester.binding.setSurfaceSize(const Size(800, 600));
+      final server = MockClient((req) async {
+        if (req.url.path != '/customers')
+          return _json({'detail': 'unexpected'}, 404);
+        if (req.url.queryParameters['q'] == 'x')
+          return _json({'detail': 'down'}, 500);
+        return _json(
+            [for (var i = 0; i < 12; i++) _row(i + 1, 'Cust $i', null)]);
+      });
+      await http.runWithClient(() async {
+        await tester.pumpWidget(const MaterialApp(home: CustomersScreen()));
+        await _settle(tester);
+        await tester.drag(find.byType(ListView).first, const Offset(0, -600));
+        await tester.pump();
+        await tester.enterText(
+            find.byKey(const ValueKey('customers-search')), 'x');
+        await tester.pump(const Duration(milliseconds: 300));
+        await _settle(tester);
+        expect(find.textContaining('Could not load customers'), findsOneWidget);
+        expect(find.text('Cust 0'), findsOneWidget,
+            reason: 'back at the top, with the failure above it');
       }, () => server);
     });
 

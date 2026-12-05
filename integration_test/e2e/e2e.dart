@@ -27,6 +27,9 @@ abstract final class E2E {
   static const signupShop = String.fromEnvironment('E2E_SIGNUP_SHOP', defaultValue: 'E2E Signup Shop');
   static const product = String.fromEnvironment('E2E_PRODUCT', defaultValue: 'E2E PARACETAMOL 500MG');
   static const productSearch = String.fromEnvironment('E2E_PRODUCT_SEARCH', defaultValue: 'E2E PARA');
+  /// The second shop DAS-216's seed adds (E2E_CUSTOMERS=1), for "another shop's data never shows".
+  static const otherEmail = String.fromEnvironment('E2E_OTHER_EMAIL', defaultValue: 'e2e-other@dastavez.test');
+  static const otherPassword = String.fromEnvironment('E2E_OTHER_PASSWORD', defaultValue: 'e2e-test-123');
   static const vendor = String.fromEnvironment('E2E_VENDOR', defaultValue: 'ACME PHARMA (TEST)');
 
   /// How long a photographed bill may take to be read and saved. The fake
@@ -143,4 +146,25 @@ Future<int> stockShown(PatrolIntegrationTester $, String product) async {
 /// [unit] is the chip's word after the number ("in stock", "tablets").
 Future<void> waitForStock(PatrolIntegrationTester $, String product, int stock, {String unit = 'in stock'}) async {
   await $(Card).containing(product).$('$stock $unit').waitUntilVisible(timeout: const Duration(seconds: 30));
+}
+
+/// Home → Customers (needs the build's CUSTOMERS switch, which run.sh sets).
+Future<void> openCustomers(PatrolIntegrationTester $) async {
+  await $(const ValueKey('home-customers')).tap();
+  await $(find.byKey(const ValueKey('customers-search'))).waitUntilVisible();
+}
+
+/// Types into the customers list's search box (after its 250 ms debounce the list reloads).
+Future<void> searchCustomers(PatrolIntegrationTester $, String text) async {
+  await $(const ValueKey('customers-search')).enterText(text);
+}
+
+/// Adds the seeded medicine to the cart (qty [units]) and opens the review screen.
+Future<void> cartToReview(PatrolIntegrationTester $, {String units = '1'}) async {
+  await openTab($, 'Sell');
+  await field($, 'Search a medicine to add').enterText(E2E.productSearch);
+  await $(ListTile).containing(E2E.product).$(IconButton).tap();
+  await field($, 'Units').enterText(units);
+  await $('Add').tap();
+  await $(find.textContaining('View cart')).tap();
 }
