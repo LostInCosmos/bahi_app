@@ -1,0 +1,125 @@
+import '../../../core/utils/json.dart';
+
+/// Photos one prescription may hold (the server refuses a sixth).
+const int kMaxRxPhotos = 5;
+
+/// One row of GET /customers, and the head of GET /customers/{id}.
+/// [prescriptions] only comes with the detail.
+class Customer {
+  final int id;
+  final String? name;
+  final String? phone;
+  final int saleCount;
+  final String? lastSaleDate;
+  final double totalSpent;
+  final List<Prescription> prescriptions;
+
+  const Customer({
+    required this.id,
+    this.name,
+    this.phone,
+    this.saleCount = 0,
+    this.lastSaleDate,
+    this.totalSpent = 0,
+    this.prescriptions = const [],
+  });
+
+  factory Customer.fromJson(Map<String, dynamic> json) => Customer(
+        id: json.intReq('id'),
+        name: json.text('name'),
+        phone: json.text('phone'),
+        saleCount: json.intOr('sale_count'),
+        lastSaleDate: json.dateOnly('last_sale_date'),
+        totalSpent: json.dblOr('total_spent'),
+        prescriptions: json.listOf('prescriptions', Prescription.fromJson),
+      );
+
+  /// What a row or a heading calls the customer: the name, else the phone.
+  String get label => name ?? phone ?? 'Customer';
+}
+
+/// A prescription: up to [kMaxRxPhotos] photos (server paths) and/or a
+/// description.
+class Prescription {
+  final int id;
+  final int customerId;
+  final List<String> images;
+  final String? description;
+  final String? doctorName;
+  final String? rxDate;
+  final String? createdAt;
+
+  const Prescription({
+    required this.id,
+    required this.customerId,
+    this.images = const [],
+    this.description,
+    this.doctorName,
+    this.rxDate,
+    this.createdAt,
+  });
+
+  factory Prescription.fromJson(Map<String, dynamic> json) => Prescription(
+        id: json.intReq('id'),
+        customerId: json.intReq('customer_id'),
+        images: json.strList('images'),
+        description: json.text('description'),
+        doctorName: json.text('doctor_name'),
+        rxDate: json.dateOnly('rx_date'),
+        createdAt: json.dateOnly('created_at'),
+      );
+
+  /// One line for a list: the date and the doctor.
+  String get label {
+    final doctor = doctorName == null
+        ? null
+        : 'Dr ${doctorName!.replaceFirst(RegExp(r'^dr\.?\s+', caseSensitive: false), '')}';
+    final bits = [rxDate ?? createdAt, doctor].whereType<String>();
+    return bits.isEmpty ? 'Prescription' : bits.join(' · ');
+  }
+}
+
+/// One row of GET /customers/{id}/sales. [saleDateRaw] is what the next page
+/// is asked from.
+class CustomerSale {
+  final int id;
+  final String saleNo;
+  final String saleDate;
+  final String saleDateRaw;
+  final String? paymentMode;
+  final double grandTotal;
+  final String? doctorName;
+  final int? prescriptionId;
+
+  const CustomerSale({
+    required this.id,
+    required this.saleNo,
+    required this.saleDate,
+    required this.saleDateRaw,
+    this.paymentMode,
+    required this.grandTotal,
+    this.doctorName,
+    this.prescriptionId,
+  });
+
+  factory CustomerSale.fromJson(Map<String, dynamic> json) => CustomerSale(
+        id: json.intReq('id'),
+        saleNo: json.strReq('sale_no'),
+        saleDate: json.dateOnlyReq('sale_date'),
+        saleDateRaw: json.strReq('sale_date'),
+        paymentMode: json.str('payment_mode'),
+        grandTotal: json.dblOr('grand_total'),
+        doctorName: json.text('doctor_name'),
+        prescriptionId: json.integer('prescription_id'),
+      );
+}
+
+/// A phone as the server keeps it: 10 digits, or null when what was typed is
+/// not one (a leading 91 is dropped).
+String? cleanPhone(String? text) {
+  final digits = (text ?? '').replaceAll(RegExp(r'\D'), '');
+  final ten = digits.length > 10 && digits.startsWith('91')
+      ? digits.substring(2)
+      : digits;
+  return ten.length == 10 ? ten : null;
+}

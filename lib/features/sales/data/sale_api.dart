@@ -12,6 +12,8 @@ extension SaleApi on ApiClient {
     String? buyerGstin,
     String? buyerPhone,
     String? doctorName,
+    int? customerId,
+    int? prescriptionId,
     PaymentMode? paymentMode,
     DateTime? saleDate,
     required List<CartEntry> lineItems,
@@ -27,6 +29,8 @@ extension SaleApi on ApiClient {
           buyerGstin: buyerGstin,
           buyerPhone: buyerPhone,
           doctorName: doctorName,
+          customerId: customerId,
+          prescriptionId: prescriptionId,
           paymentMode: paymentMode,
           saleDate: saleDate,
           lineItems: lineItems,
@@ -46,6 +50,8 @@ extension SaleApi on ApiClient {
     String? buyerGstin,
     String? buyerPhone,
     String? doctorName,
+    int? customerId,
+    int? prescriptionId,
     PaymentMode? paymentMode,
     DateTime? saleDate,
     required List<CartEntry> lineItems,
@@ -60,6 +66,8 @@ extension SaleApi on ApiClient {
           buyerGstin: buyerGstin,
           buyerPhone: buyerPhone,
           doctorName: doctorName,
+          customerId: customerId,
+          prescriptionId: prescriptionId,
           paymentMode: paymentMode,
           saleDate: saleDate,
           lineItems: lineItems,
@@ -73,6 +81,8 @@ extension SaleApi on ApiClient {
     String? buyerGstin,
     String? buyerPhone,
     String? doctorName,
+    int? customerId,
+    int? prescriptionId,
     PaymentMode? paymentMode,
     DateTime? saleDate,
     required List<CartEntry> lineItems,
@@ -87,6 +97,12 @@ extension SaleApi on ApiClient {
       // all three, so the server ships first.
       if (orNull(buyerPhone) != null) 'buyer_phone': buyerPhone,
       if (orNull(doctorName) != null) 'doctor_name': doctorName,
+      // The customer and the prescription picked on the review (customers-rx).
+      // Absent, the server finds or makes the customer from `buyer_phone`; on
+      // an edit, absent keeps the bill's current link. An older server
+      // ignores both.
+      if (customerId != null) 'customer_id': customerId,
+      if (prescriptionId != null) 'prescription_id': prescriptionId,
       if (paymentMode != null) 'payment_mode': paymentMode.wire,
       // Only when the shopkeeper picked another day: absent, the server dates
       // the sale its own today (India), so a phone with a wrong clock cannot
