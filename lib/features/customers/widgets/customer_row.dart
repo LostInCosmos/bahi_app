@@ -22,7 +22,7 @@ class CustomerRow extends StatelessWidget {
     final colors = Theme.of(context).colorScheme;
     final c = customer;
     final sub = [
-      if (c.name != null && c.phone != null) c.phone!,
+      if (c.name != null && c.phoneLine != null) c.phoneLine!,
       c.saleCount == 0 ? 'No bills yet' : plural(c.saleCount, 'bill'),
     ].join(' · ');
     return Padding(

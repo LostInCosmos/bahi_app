@@ -36,6 +36,14 @@ class Customer {
 
   /// What a row or a heading calls the customer: the name, else the phone.
   String get label => name ?? phone ?? 'Customer';
+
+  /// A customer with only a name gets a short code in the phone field
+  /// ("0001", unique per shop). It is shown as it comes, with no phone
+  /// formatting, and labelled so it is not read as a number to call.
+  bool get phoneIsCode => isShopCode(phone);
+
+  /// The phone as a line of text: a code is labelled "Code 0001".
+  String? get phoneLine => phoneIsCode ? 'Code $phone' : phone;
 }
 
 /// A prescription: up to [kMaxRxPhotos] photos (server paths) and/or a
@@ -114,11 +122,22 @@ class CustomerSale {
       );
 }
 
+final _shopCode = RegExp(r'^0\d{3,4}$');
+
+/// Whether [text] is a shop's own short code ("0001"), not a phone number.
+bool isShopCode(String? text) =>
+    text != null && _shopCode.hasMatch(text.trim());
+
 /// A phone as the server keeps it: digits only, 6 to 15 (a leading `+` or
 /// `00` is dropped), or null when what was typed is not one. `+91`, `91` or `0`
 /// in front of ten digits folds to the ten, as on the server, so an Indian
-/// number is the same customer however it was typed.
+/// number is the same customer however it was typed. A short code (`0001`) is
+/// kept as it is.
 String? cleanPhone(String? text) {
+  // The form pre-fills a coded customer's code, so it must pass as it is.
+  if (isShopCode(text)) {
+    return text!.trim();
+  }
   var digits = (text ?? '').replaceAll(RegExp(r'\D'), '');
   if (digits.startsWith('00')) digits = digits.substring(2);
   for (final prefix in const ['91', '0']) {

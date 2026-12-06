@@ -11,6 +11,7 @@ import 'package:gst_bill_app/core/api/api_client.dart';
 import 'package:gst_bill_app/core/config/customers.dart';
 import 'package:gst_bill_app/features/customers/data/customer_api.dart';
 import 'package:gst_bill_app/features/customers/models/customer.dart';
+import 'package:gst_bill_app/features/customers/presentation/customer_detail_screen.dart';
 import 'package:gst_bill_app/features/customers/presentation/customers_screen.dart';
 import 'package:gst_bill_app/features/sales/data/sale_api.dart';
 import 'package:gst_bill_app/features/sales/models/sale.dart';
@@ -89,6 +90,18 @@ void main() {
       expect(cleanPhone('12345'), isNull);
       expect(cleanPhone('1234567890123456'), isNull);
       expect(cleanPhone(''), isNull);
+      // A coded customer's code passes as it is (the form pre-fills it), and is not a phone.
+      expect(cleanPhone('0001'), '0001');
+      expect(cleanPhone(' 00123 '), '00123');
+      expect(cleanPhone('000'), isNull);
+      expect(cleanPhone('1234'), isNull);
+      expect(isShopCode('0001'), isTrue);
+      expect(isShopCode('9876543210'), isFalse);
+      final coded =
+          Customer.fromJson({'id': 3, 'name': 'Asha', 'phone': '0002'});
+      expect((coded.phoneIsCode, coded.phoneLine), (true, 'Code 0002'));
+      expect(Customer.fromJson(_row(1, 'Asha', '9876543210')).phoneLine,
+          '9876543210');
     });
   });
 
@@ -273,6 +286,39 @@ void main() {
         expect(find.text('Cust 0'), findsOneWidget,
             reason: 'back at the top, with the failure above it');
       }, () => server);
+    });
+
+    testWidgets(
+        'a coded customer shows "Code 0001", and editing only the name sends the code back',
+        (tester) async {
+      await tester.binding.setSurfaceSize(const Size(800, 1600));
+      Map<String, dynamic>? patched;
+      final server = MockClient((req) async {
+        final p = req.url.path;
+        if (req.method == 'PATCH' && p == '/customers/1') {
+          patched = jsonDecode(req.body) as Map<String, dynamic>;
+          return _json(_row(1, 'Asha K', '0001'));
+        }
+        if (p == '/customers/1') {
+          return _json({..._row(1, 'Asha', '0001'), 'prescriptions': []});
+        }
+        if (p == '/customers/1/sales') return _json([]);
+        return _json({'detail': 'unexpected $p'}, 404);
+      });
+      await http.runWithClient(() async {
+        await tester.pumpWidget(
+            const MaterialApp(home: CustomerDetailScreen(customerId: 1)));
+        await _settle(tester);
+        expect(find.text('Code 0001'), findsOneWidget);
+        await tester.tap(find.byKey(const ValueKey('customer-edit')));
+        await _settle(tester);
+        await tester.enterText(
+            find.byKey(const ValueKey('customer-name')), 'Asha K');
+        await tester.tap(find.text('Save'));
+        await _settle(tester);
+      }, () => server);
+      expect(patched, {'name': 'Asha K', 'phone': '0001'},
+          reason: 'the pre-filled code passes the form and goes back as it is');
     });
 
     testWidgets(

@@ -46,7 +46,8 @@ class _CustomerFormSheetState extends State<CustomerFormSheet> {
     final typedPhone = _phone.text.trim();
     final phone = cleanPhone(typedPhone);
     if (typedPhone.isNotEmpty && phone == null) {
-      setState(() => _error = 'Enter a phone number of 6 to 15 digits (country code optional).');
+      setState(() => _error =
+          'Enter a phone number of 6 to 15 digits (country code optional).');
       return;
     }
     if (_name.text.trim().isEmpty && phone == null) {

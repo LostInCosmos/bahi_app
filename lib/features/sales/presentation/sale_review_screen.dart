@@ -346,7 +346,7 @@ class _SaleReviewScreenState extends State<SaleReviewScreen> {
             Expanded(
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                 Text(c.label, key: const ValueKey('sale-customer-label'), style: const TextStyle(fontWeight: FontWeight.w600)),
-                if (c.name != null && c.phone != null) Text(c.phone!, style: Theme.of(context).textTheme.bodySmall),
+                if (c.name != null && c.phoneLine != null) Text(c.phoneLine!, style: Theme.of(context).textTheme.bodySmall),
               ]),
             ),
             TextButton(key: const ValueKey('sale-change-customer'), onPressed: _pickCustomer, child: const Text('Change')),

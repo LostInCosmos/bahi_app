@@ -166,8 +166,8 @@ class _CustomerDetailScreenState extends State<CustomerDetailScreen> {
                 .textTheme
                 .headlineSmall
                 ?.copyWith(fontWeight: FontWeight.w700)),
-        if (c.name != null && c.phone != null)
-          Text(c.phone!, style: TextStyle(color: colors.onSurfaceVariant)),
+        if (c.name != null && c.phoneLine != null)
+          Text(c.phoneLine!, style: TextStyle(color: colors.onSurfaceVariant)),
         const SizedBox(height: Spacing.m),
         Card(
           child: Padding(
