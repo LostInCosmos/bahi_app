@@ -90,6 +90,16 @@ void main() {
     await $(find.textContaining('× 1 pc')).waitUntilVisible(timeout: const Duration(seconds: 30));
     await steps.shot('bill-receipt');
 
+    // "Prescription attached" opens that bill's prescription alone (its 5 photos), read-only.
+    await $(const ValueKey('receipt-prescription')).scrollTo().tap();
+    await $(find.textContaining('5 photos')).waitUntilVisible(timeout: const Duration(seconds: 30));
+    await $(find.textContaining('Dr Mehta')).waitUntilVisible();
+    expect($(IconButton).which<IconButton>((b) => b.tooltip == 'Delete').exists, isFalse, reason: "the bill's view only reads");
+    await $.pump(const Duration(seconds: 3)); // let the photos load before the shot
+    await steps.shot('bill-prescription-only');
+    await $(BackButton).tap();
+    await $(const ValueKey('receipt-prescription')).waitUntilVisible();
+
     // Edit sale: it keeps the customer; then remove the customer (unlink).
     await $('Edit sale').tap();
     await $(const ValueKey('sale-customer-label')).waitUntilVisible();

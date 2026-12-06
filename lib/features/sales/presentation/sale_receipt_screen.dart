@@ -14,6 +14,8 @@ import '../../../core/widgets/inline_message.dart';
 import '../../auth/data/auth_api.dart';
 import '../../auth/models/account.dart';
 import '../../auth/presentation/account_screen.dart';
+import '../../customers/presentation/bill_prescription_screen.dart';
+import '../../../core/config/customers.dart';
 import '../data/sale_api.dart';
 import '../data/sale_bill_pdf.dart';
 import '../models/sale.dart';
@@ -214,6 +216,18 @@ class _SaleReceiptScreenState extends State<SaleReceiptScreen> {
                   total: sale.grandTotal,
                   totalLabel: 'Total paid',
                 ),
+                // The prescription this bill carries: that one, not the customer's list.
+                if (kCustomersEnabled && sale.customerId != null && sale.prescriptionId != null) ...[
+                  const SizedBox(height: Spacing.s),
+                  OutlinedButton.icon(
+                    key: const ValueKey('receipt-prescription'),
+                    onPressed: () => Navigator.of(context).push(MaterialPageRoute(
+                        builder: (_) => BillPrescriptionScreen(
+                            customerId: sale.customerId!, prescriptionId: sale.prescriptionId!))),
+                    icon: const Icon(Icons.medical_information_outlined),
+                    label: const Text('Prescription attached'),
+                  ),
+                ],
                 if (sale.edited && sale.originalGrandTotal != null)
                   Padding(
                     padding: const EdgeInsets.only(top: Spacing.xs),

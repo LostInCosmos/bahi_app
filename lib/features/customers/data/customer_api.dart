@@ -69,6 +69,13 @@ extension CustomerApi on ApiClient {
     return ApiClient.listOf(res, Prescription.fromJson);
   }
 
+  /// One prescription, for the bill that carries it (404 for another customer's
+  /// or another shop's). Shown without opening the customer's whole list.
+  Future<Prescription> getPrescription(
+          int customerId, int prescriptionId) async =>
+      Prescription.fromJson(ApiClient.jsonObject(
+          await get('/customers/$customerId/prescriptions/$prescriptionId')));
+
   /// [photos] are JPEG bytes (at most [kMaxRxPhotos]). Needs a photo or a
   /// description.
   Future<Prescription> addPrescription(

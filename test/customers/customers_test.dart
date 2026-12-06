@@ -15,6 +15,7 @@ import 'package:gst_bill_app/features/customers/presentation/customer_detail_scr
 import 'package:gst_bill_app/features/customers/presentation/customers_screen.dart';
 import 'package:gst_bill_app/features/sales/data/sale_api.dart';
 import 'package:gst_bill_app/features/sales/models/sale.dart';
+import 'package:gst_bill_app/features/sales/presentation/sale_receipt_screen.dart';
 import 'package:gst_bill_app/features/sales/presentation/sale_review_screen.dart';
 
 http.Response _json(Object body, [int status = 200]) =>
@@ -286,6 +287,82 @@ void main() {
         expect(find.text('Cust 0'), findsOneWidget,
             reason: 'back at the top, with the failure above it');
       }, () => server);
+    });
+
+    testWidgets(
+        'a saved bill opens only its own prescription, never the customer\'s list',
+        (tester) async {
+      kCustomersEnabled = true;
+      await tester.binding.setSurfaceSize(const Size(800, 2000));
+      final asked = <String>[];
+      final server = MockClient((req) async {
+        asked.add('${req.method} ${req.url.path}');
+        final p = req.url.path;
+        if (p == '/sales/7') {
+          return _json({
+            'id': 7,
+            'sale_no': 'S-7',
+            'sale_date': '2026-12-01',
+            'subtotal': 10,
+            'total_cgst': 0,
+            'total_sgst': 0,
+            'grand_total': 10,
+            'customer_id': 1,
+            'prescription_id': 5,
+            'line_items': <Object>[],
+          });
+        }
+        if (p == '/customers/1/prescriptions/5') {
+          return _json(_rx(5, images: []));
+        }
+        if (p == '/account') return _json({});
+        return _json({'detail': 'unexpected $p'}, 404);
+      });
+      await http.runWithClient(() async {
+        await tester
+            .pumpWidget(const MaterialApp(home: SaleReceiptScreen(saleId: 7)));
+        await _settle(tester);
+        await tester.tap(find.byKey(const ValueKey('receipt-prescription')));
+        await _settle(tester);
+        expect(find.text('2026-11-20 · Dr Mehta'), findsOneWidget);
+        expect(find.text('twice a day'), findsOneWidget);
+        expect(find.byTooltip('Delete'), findsNothing,
+            reason: 'the bill\'s view only reads');
+      }, () => server);
+      expect(asked, contains('GET /customers/1/prescriptions/5'));
+      expect(
+          asked.where((a) => a.contains('/prescriptions') && !a.endsWith('/5')),
+          isEmpty,
+          reason: 'the customer\'s whole list is never asked for');
+    });
+
+    testWidgets(
+        'a bill with no prescription, or the switch off, shows no Prescription attached',
+        (tester) async {
+      await tester.binding.setSurfaceSize(const Size(800, 2000));
+      Map<String, dynamic> sale(bool linked) => {
+            'id': 7,
+            'sale_no': 'S-7',
+            'sale_date': '2026-12-01',
+            'subtotal': 10,
+            'total_cgst': 0,
+            'total_sgst': 0,
+            'grand_total': 10,
+            'line_items': <Object>[],
+            if (linked) ...{'customer_id': 1, 'prescription_id': 5},
+          };
+      for (final (on, linked) in [(true, false), (false, true)]) {
+        kCustomersEnabled = on;
+        await http.runWithClient(() async {
+          await tester.pumpWidget(
+              const MaterialApp(home: SaleReceiptScreen(saleId: 7)));
+          await _settle(tester);
+          expect(find.text('Prescription attached'), findsNothing,
+              reason: 'switch $on, linked $linked');
+        },
+            () => MockClient((req) async =>
+                req.url.path == '/sales/7' ? _json(sale(linked)) : _json({})));
+      }
     });
 
     testWidgets(
