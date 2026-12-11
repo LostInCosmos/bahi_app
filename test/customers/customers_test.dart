@@ -428,7 +428,9 @@ void main() {
           ]),
         ));
         await tester.pump();
-        expect(find.text('Buyer name (optional)'), findsOneWidget);
+        expect(find.text('Buyer name (optional)'), findsNothing,
+            reason: 'one Customer card, no name or phone boxes');
+        expect(find.text('Customer'), findsOneWidget);
         await tester.tap(find.byKey(const ValueKey('sale-pick-customer')));
         await _settle(tester);
         await tester.tap(find.text('Asha'));

@@ -11,6 +11,7 @@ import '../../../core/config/customers.dart';
 import '../../customers/data/customer_api.dart';
 import '../../customers/models/customer.dart';
 import '../../customers/widgets/customer_picker_sheet.dart';
+import '../../customers/widgets/prescription_image.dart';
 import '../../customers/widgets/rx_picker_sheet.dart';
 import '../data/sale_api.dart';
 import '../models/sale.dart';
@@ -324,57 +325,111 @@ class _SaleReviewScreenState extends State<SaleReviewScreen> {
     }
   }
 
-  /// The customer (and prescription) this sale is for, or a button to pick one.
+  /// The one Customer card: a prompt to pick one, or who it is for with the
+  /// prescription on a card of its own below. Name and phone live here, not in
+  /// separate fields.
   Widget _customerTile(BuildContext context) {
     final c = _customer;
+    final colors = Theme.of(context).colorScheme;
+    final small = Theme.of(context).textTheme.bodySmall?.copyWith(color: colors.onSurfaceVariant);
     if (c == null) {
-      return OutlinedButton.icon(
-        key: const ValueKey('sale-pick-customer'),
-        onPressed: _pickCustomer,
-        icon: const Icon(Icons.person_search_outlined),
-        label: const Text('Choose a customer'),
+      return Card(
+        child: InkWell(
+          key: const ValueKey('sale-pick-customer'),
+          borderRadius: BorderRadius.circular(AppRadius.card),
+          onTap: _pickCustomer,
+          child: Padding(
+            padding: const EdgeInsets.all(Spacing.m),
+            child: Row(children: [
+              CircleAvatar(
+                backgroundColor: colors.secondaryContainer,
+                child: Icon(Icons.person, color: colors.onSecondaryContainer),
+              ),
+              const SizedBox(width: Spacing.m),
+              Expanded(
+                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  const Text('Customer', style: TextStyle(fontWeight: FontWeight.w600)),
+                  Text('Search by name or phone, or add a new one. Leave empty for a plain sale.', style: small),
+                ]),
+              ),
+            ]),
+          ),
+        ),
       );
     }
     final rx = _rx;
-    return Card(
-      child: Padding(
-        padding: const EdgeInsets.all(Spacing.m),
-        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Row(children: [
-            const Icon(Icons.person_outline),
-            const SizedBox(width: Spacing.s),
+    final initial = c.label.trim().isEmpty ? '?' : c.label.trim()[0].toUpperCase();
+    return Column(children: [
+      Card(
+        child: Padding(
+          padding: const EdgeInsets.all(Spacing.m),
+          child: Row(children: [
+            CircleAvatar(
+              backgroundColor: colors.secondaryContainer,
+              child: Text(initial, style: TextStyle(color: colors.onSecondaryContainer, fontWeight: FontWeight.w600)),
+            ),
+            const SizedBox(width: Spacing.m),
             Expanded(
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                 Text(c.label, key: const ValueKey('sale-customer-label'), style: const TextStyle(fontWeight: FontWeight.w600)),
-                if (c.name != null && c.phoneLine != null) Text(c.phoneLine!, style: Theme.of(context).textTheme.bodySmall),
+                if (c.name != null && c.phoneLine != null) Text(c.phoneLine!, style: small),
               ]),
             ),
             TextButton(key: const ValueKey('sale-change-customer'), onPressed: _pickCustomer, child: const Text('Change')),
             IconButton(key: const ValueKey('sale-unlink-customer'), tooltip: 'Remove customer', onPressed: _unlinkCustomer, icon: const Icon(Icons.close)),
           ]),
-          Row(children: [
-            Expanded(
-              child: OutlinedButton.icon(
-                key: const ValueKey('sale-pick-rx'),
-                onPressed: _pickRx,
-                icon: const Icon(Icons.medical_information_outlined),
-                label: Text(rx == null ? 'Attach a prescription' : rx.label, overflow: TextOverflow.ellipsis),
-              ),
-            ),
-            if (rx != null)
-              IconButton(
-                key: const ValueKey('sale-unlink-rx'),
-                tooltip: 'Remove prescription',
-                onPressed: () {
-                  setState(() => _rx = null);
-                  _typed();
-                },
-                icon: const Icon(Icons.close),
-              ),
-          ]),
-        ]),
+        ),
       ),
-    );
+      if (rx == null)
+        Align(
+          alignment: Alignment.centerLeft,
+          child: TextButton.icon(
+            key: const ValueKey('sale-pick-rx'),
+            onPressed: _pickRx,
+            icon: const Icon(Icons.medical_information_outlined),
+            label: const Text('Attach a prescription'),
+          ),
+        )
+      else
+        Card(
+          child: InkWell(
+            key: const ValueKey('sale-pick-rx'),
+            borderRadius: BorderRadius.circular(AppRadius.card),
+            onTap: _pickRx,
+            child: Padding(
+              padding: const EdgeInsets.all(Spacing.m),
+              child: Row(children: [
+                ClipRRect(
+                  borderRadius: BorderRadius.circular(8),
+                  child: SizedBox(
+                    width: 48,
+                    height: 48,
+                    child: rx.images.isEmpty
+                        ? ColoredBox(color: colors.secondaryContainer, child: Icon(Icons.notes, color: colors.onSecondaryContainer))
+                        : PrescriptionImage(path: rx.images.first),
+                  ),
+                ),
+                const SizedBox(width: Spacing.m),
+                Expanded(
+                  child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                    Text(rx.label, style: const TextStyle(fontWeight: FontWeight.w600), overflow: TextOverflow.ellipsis),
+                    if (rx.description != null) Text(rx.description!, maxLines: 1, overflow: TextOverflow.ellipsis, style: small),
+                  ]),
+                ),
+                IconButton(
+                  key: const ValueKey('sale-unlink-rx'),
+                  tooltip: 'Remove prescription',
+                  onPressed: () {
+                    setState(() => _rx = null);
+                    _typed();
+                  },
+                  icon: const Icon(Icons.close),
+                ),
+              ]),
+            ),
+          ),
+        ),
+    ]);
   }
 
   @override
@@ -437,7 +492,7 @@ class _SaleReviewScreenState extends State<SaleReviewScreen> {
             _customerTile(context),
             const SizedBox(height: Spacing.s),
           ],
-          if (_customer == null) ...[
+          if (!kCustomersEnabled) ...[
             TextField(
               controller: _buyerNameController,
               decoration: const InputDecoration(labelText: 'Buyer name (optional)'),
