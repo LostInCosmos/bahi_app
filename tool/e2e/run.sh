@@ -44,10 +44,11 @@ export JAVA_HOME="${JAVA_HOME:-/opt/homebrew/opt/openjdk@17/libexec/openjdk.jdk/
 export PATH="$ANDROID_HOME/platform-tools:$ANDROID_HOME/emulator:$HOME/.pub-cache/bin:$PATH"
 AVD="${E2E_AVD:-dastavez_e2e}"
 PORT="${E2E_PORT:-8000}"
+export E2E_CUSTOMERS="${E2E_CUSTOMERS:-1}"   # the server seeds the second shop and 62 customers (DAS-216)
 SERIAL="emulator-5554"
 PACKAGE="com.dastavez.app"
 RUN_DIR="$APP_DIR/build/e2e/$(date +%Y%m%d-%H%M%S)"
-ALL_FLOWS=(flow_01_signup flow_02_photograph flow_03_sell flow_04_export flow_05_logout_login flow_06_folder_upload flow_07_corrections flow_08_sell_loose flow_09_sell_unstocked flow_10_schedule flow_11_blank_subtotal flow_12_home flow_13_stale_removed flow_14_already_saved flow_15_purchases_search flow_16_edit_sale)
+ALL_FLOWS=(flow_01_signup flow_02_photograph flow_03_sell flow_04_export flow_05_logout_login flow_06_folder_upload flow_07_corrections flow_08_sell_loose flow_09_sell_unstocked flow_10_schedule flow_11_blank_subtotal flow_12_home flow_13_stale_removed flow_14_already_saved flow_15_purchases_search flow_16_edit_sale flow_17_customers flow_18_customer_rx flow_19_customers_other_shop flow_20_customer_code)
 FLOWS=("$@"); [ $# -eq 0 ] && FLOWS=("${ALL_FLOWS[@]}")
 
 say() { printf '\n== %s\n' "$*"; }
@@ -99,7 +100,7 @@ if [ "${E2E_NO_SERVER:-}" != 1 ]; then
   # the outcome that server was started with, and a server another session left
   # on `totals` made the photo flows fail (2026-11-14).
   (cd "$BACKEND_DIR" && E2E_PORT="$PORT" ops/e2e_server.sh down >/dev/null 2>&1)
-  (cd "$BACKEND_DIR" && E2E_PORT="$PORT" E2E_FAKE_OUTCOME="${E2E_FAKE_OUTCOME-clean}" ops/e2e_server.sh up) \
+  (cd "$BACKEND_DIR" && E2E_PORT="$PORT" E2E_FAKE_OUTCOME="${E2E_FAKE_OUTCOME-clean}" FAKE_EXTRACTOR_REPEAT_NUMBER=false ops/e2e_server.sh up) \
     || die "server did not start"
 fi
 SEED="$BACKEND_DIR/.e2e/seed.json"
@@ -156,6 +157,10 @@ else
   say "emulator: already running ($SERIAL) with $(basename "$BILL")"
 fi
 
+# Wifi and data on: a flow that turns them off (flow 17's offline step) and fails
+# leaves them off in the emulator's saved state, and every later flow then cannot log in.
+adb -s $SERIAL shell svc wifi enable >/dev/null 2>&1; adb -s $SERIAL shell svc data enable >/dev/null 2>&1
+
 # A fresh install once per run; Patrol wipes the app's data before each flow.
 adb -s $SERIAL uninstall "$PACKAGE" >/dev/null 2>&1 || true
 
@@ -167,6 +172,9 @@ DEFINES=(
   --dart-define "E2E_PRODUCT=$(seed products.0.name)"
   --dart-define "E2E_VENDOR=$(seed supplier.name)"
   --dart-define "SALE_EDIT=true"
+  --dart-define "CUSTOMERS=true"   # DAS-216; the seed below adds a second shop and 62 customers
+  --dart-define "E2E_OTHER_EMAIL=$(seed other_shop.login.email)"
+  --dart-define "E2E_OTHER_PASSWORD=$(seed other_shop.login.password)"
 )
 mkdir -p "$RUN_DIR"
 RESULTS="$RUN_DIR/results.txt"; : >"$RESULTS"   # "<flow> <verdict>" per line (bash 3.2: no maps)
@@ -180,17 +188,24 @@ flow_outcome() {
     *) echo "${E2E_FAKE_OUTCOME-clean}" ;;
   esac
 }
+# Flow 14 needs every read to carry the same bill number (a copy of a saved bill); every
+# other flow must not (a repeated number makes the next flow's bill a duplicate). The
+# server is restarted for it, like for an outcome.
+flow_repeat() { [ "$1" = flow_14_already_saved ] && echo true || echo false; }
 outcome="${E2E_FAKE_OUTCOME-clean}"
+repeat=false
 cd "$APP_DIR"
 for flow in "${FLOWS[@]}"; do
   target="integration_test/${flow}_test.dart"
   [ -f "$target" ] || { echo "$flow MISSING ($target)" >>"$RESULTS"; continue; }
   want="$(flow_outcome "$flow")"
-  if [ "$want" != "$outcome" ] && [ "${E2E_NO_SERVER:-}" != 1 ]; then
-    say "server: again, reading every photo as '$want'"
-    (cd "$BACKEND_DIR" && E2E_PORT="$PORT" E2E_FAKE_OUTCOME="$want" ops/e2e_server.sh up >/dev/null) \
+  want_repeat="$(flow_repeat "$flow")"
+  if { [ "$want" != "$outcome" ] || [ "$want_repeat" != "$repeat" ]; } && [ "${E2E_NO_SERVER:-}" != 1 ]; then
+    say "server: again, reading every photo as '$want' (same bill number: $want_repeat)"
+    (cd "$BACKEND_DIR" && E2E_PORT="$PORT" E2E_FAKE_OUTCOME="$want" FAKE_EXTRACTOR_REPEAT_NUMBER="$want_repeat" ops/e2e_server.sh up >/dev/null) \
       || { echo "$flow FAIL (server did not restart)" >>"$RESULTS"; continue; }
     outcome="$want"
+    repeat="$want_repeat"
   fi
   say "flow $flow"
   rm -rf integration_test/screenshots

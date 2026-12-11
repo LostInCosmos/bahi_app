@@ -7,6 +7,12 @@ import '../../../core/widgets/busy_button.dart';
 import '../../../core/widgets/confirm_dialog.dart';
 import '../../../core/widgets/inline_message.dart';
 import '../../inventory/data/product_catalog.dart';
+import '../../../core/config/customers.dart';
+import '../../customers/data/customer_api.dart';
+import '../../customers/models/customer.dart';
+import '../../customers/widgets/customer_picker_sheet.dart';
+import '../../customers/widgets/prescription_image.dart';
+import '../../customers/widgets/rx_picker_sheet.dart';
 import '../data/sale_api.dart';
 import '../models/sale.dart';
 import '../models/sale_date.dart';
@@ -59,6 +65,11 @@ class _SaleReviewScreenState extends State<SaleReviewScreen> {
   String? _message;
   bool _saving = false;
 
+  /// The customer and prescription this sale is linked to (customers-rx). A
+  /// linked sale hides the name and phone boxes: the customer holds both.
+  Customer? _customer;
+  Prescription? _rx;
+
   SaleDetail? get _editing => widget.editing;
 
   @override
@@ -73,6 +84,12 @@ class _SaleReviewScreenState extends State<SaleReviewScreen> {
     _paymentMode = e.paymentMode ?? PaymentMode.cash;
     final d = e.discount;
     if (d != null) _saleDiscountController.text = numText(d.value);
+    final cid = e.customerId;
+    if (kCustomersEnabled && cid != null) {
+      _customer = Customer(id: cid, name: e.buyerName, phone: e.buyerPhone);
+      final rid = e.prescriptionId;
+      if (rid != null) _rx = Prescription(id: rid, customerId: cid);
+    }
     _openedAs = _signature();
     // Back's question follows the typing: rebuild so PopScope sees the change.
     for (final c in [_buyerNameController, _buyerGstinController, _buyerPhoneController, _doctorController]) {
@@ -100,6 +117,7 @@ class _SaleReviewScreenState extends State<SaleReviewScreen> {
         _saleDiscountKind.wire,
         _paymentMode.wire,
         '$_saleDate',
+        '${_customer?.id}/${_rx?.id}',
       ].join('|');
 
   bool get _changed => _editing != null && !_saving && _signature() != _openedAs;
@@ -114,6 +132,47 @@ class _SaleReviewScreenState extends State<SaleReviewScreen> {
       destructive: true,
     );
     if (leave && mounted) Navigator.of(context).pop();
+  }
+
+  Future<void> _pickCustomer() async {
+    final picked = await showModalBottomSheet<Customer>(
+      context: context,
+      isScrollControlled: true,
+      builder: (_) => const CustomerPickerSheet(),
+    );
+    if (picked == null || !mounted) return;
+    setState(() {
+      if (picked.id != _customer?.id) _rx = null; // a prescription belongs to its customer
+      _customer = picked;
+      _phoneError = null;
+    });
+    _typed();
+  }
+
+  /// Back to typing a name and phone: the boxes return holding the customer's.
+  void _unlinkCustomer() {
+    final c = _customer;
+    if (c == null) return;
+    setState(() {
+      _buyerNameController.text = c.name ?? '';
+      _buyerPhoneController.text = c.phone ?? '';
+      _customer = null;
+      _rx = null;
+    });
+    _typed();
+  }
+
+  Future<void> _pickRx() async {
+    final c = _customer;
+    if (c == null) return;
+    final picked = await showModalBottomSheet<Prescription>(
+      context: context,
+      isScrollControlled: true,
+      builder: (_) => RxPickerSheet(customerId: c.id, selectedId: _rx?.id),
+    );
+    if (picked == null || !mounted) return;
+    setState(() => _rx = picked);
+    _typed();
   }
 
   /// The bill's own day and the days it may move to: its month, up to today.
@@ -197,12 +256,20 @@ class _SaleReviewScreenState extends State<SaleReviewScreen> {
           buyerGstin: _buyerGstinController.text.trim(),
           buyerPhone: _buyerPhoneController.text.trim(),
           doctorName: _doctorController.text.trim(),
+          customerId: _customer?.id,
+          prescriptionId: _rx?.id,
           paymentMode: _paymentMode,
           saleDate: _saleDate,
           lineItems: widget.cart,
           discount: _saleDiscount,
           idempotency: _saleKey,
         );
+        // PUT leaves a link it is not given as it was, so taking one off is
+        // its own call: the customer unlinked, or the prescription dropped.
+        if (kCustomersEnabled &&
+            ((_customer == null && editing.customerId != null) || (_rx == null && editing.prescriptionId != null))) {
+          await ApiClient.instance.linkSaleCustomer(editing.id, customerId: _customer?.id);
+        }
         if (!mounted) return;
         Navigator.of(context).pop(result);
         return;
@@ -212,6 +279,8 @@ class _SaleReviewScreenState extends State<SaleReviewScreen> {
         buyerGstin: _buyerGstinController.text.trim(),
         buyerPhone: _buyerPhoneController.text.trim(),
         doctorName: _doctorController.text.trim(),
+        customerId: _customer?.id,
+        prescriptionId: _rx?.id,
         paymentMode: _paymentMode,
         saleDate: _saleDate,
         lineItems: widget.cart,
@@ -254,6 +323,113 @@ class _SaleReviewScreenState extends State<SaleReviewScreen> {
     } finally {
       if (mounted) setState(() => _saving = false);
     }
+  }
+
+  /// The one Customer card: a prompt to pick one, or who it is for with the
+  /// prescription on a card of its own below. Name and phone live here, not in
+  /// separate fields.
+  Widget _customerTile(BuildContext context) {
+    final c = _customer;
+    final colors = Theme.of(context).colorScheme;
+    final small = Theme.of(context).textTheme.bodySmall?.copyWith(color: colors.onSurfaceVariant);
+    if (c == null) {
+      return Card(
+        child: InkWell(
+          key: const ValueKey('sale-pick-customer'),
+          borderRadius: BorderRadius.circular(AppRadius.card),
+          onTap: _pickCustomer,
+          child: Padding(
+            padding: const EdgeInsets.all(Spacing.m),
+            child: Row(children: [
+              CircleAvatar(
+                backgroundColor: colors.secondaryContainer,
+                child: Icon(Icons.person, color: colors.onSecondaryContainer),
+              ),
+              const SizedBox(width: Spacing.m),
+              Expanded(
+                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  const Text('Customer', style: TextStyle(fontWeight: FontWeight.w600)),
+                  Text('Search by name or phone, or add a new one. Leave empty for a plain sale.', style: small),
+                ]),
+              ),
+            ]),
+          ),
+        ),
+      );
+    }
+    final rx = _rx;
+    final initial = c.label.trim().isEmpty ? '?' : c.label.trim()[0].toUpperCase();
+    return Column(children: [
+      Card(
+        child: Padding(
+          padding: const EdgeInsets.all(Spacing.m),
+          child: Row(children: [
+            CircleAvatar(
+              backgroundColor: colors.secondaryContainer,
+              child: Text(initial, style: TextStyle(color: colors.onSecondaryContainer, fontWeight: FontWeight.w600)),
+            ),
+            const SizedBox(width: Spacing.m),
+            Expanded(
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Text(c.label, key: const ValueKey('sale-customer-label'), style: const TextStyle(fontWeight: FontWeight.w600)),
+                if (c.name != null && c.phoneLine != null) Text(c.phoneLine!, style: small),
+              ]),
+            ),
+            TextButton(key: const ValueKey('sale-change-customer'), onPressed: _pickCustomer, child: const Text('Change')),
+            IconButton(key: const ValueKey('sale-unlink-customer'), tooltip: 'Remove customer', onPressed: _unlinkCustomer, icon: const Icon(Icons.close)),
+          ]),
+        ),
+      ),
+      if (rx == null)
+        Align(
+          alignment: Alignment.centerLeft,
+          child: TextButton.icon(
+            key: const ValueKey('sale-pick-rx'),
+            onPressed: _pickRx,
+            icon: const Icon(Icons.medical_information_outlined),
+            label: const Text('Attach a prescription'),
+          ),
+        )
+      else
+        Card(
+          child: InkWell(
+            key: const ValueKey('sale-pick-rx'),
+            borderRadius: BorderRadius.circular(AppRadius.card),
+            onTap: _pickRx,
+            child: Padding(
+              padding: const EdgeInsets.all(Spacing.m),
+              child: Row(children: [
+                ClipRRect(
+                  borderRadius: BorderRadius.circular(8),
+                  child: SizedBox(
+                    width: 48,
+                    height: 48,
+                    child: rx.images.isEmpty
+                        ? ColoredBox(color: colors.secondaryContainer, child: Icon(Icons.notes, color: colors.onSecondaryContainer))
+                        : PrescriptionImage(path: rx.images.first),
+                  ),
+                ),
+                const SizedBox(width: Spacing.m),
+                Expanded(
+                  child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                    Text(rx.label, style: const TextStyle(fontWeight: FontWeight.w600), overflow: TextOverflow.ellipsis),
+                    if (rx.description != null) Text(rx.description!, maxLines: 1, overflow: TextOverflow.ellipsis, style: small),
+                  ]),
+                ),
+                IconButton(
+                  key: const ValueKey('sale-unlink-rx'),
+                  tooltip: 'Remove prescription',
+                  onPressed: () {
+                    setState(() => _rx = null);
+                    _typed();
+                  },
+                  icon: const Icon(Icons.close),
+                ),
+              ]),
+            ),
+          ),
+        ),
+    ]);
   }
 
   @override
@@ -312,20 +488,26 @@ class _SaleReviewScreenState extends State<SaleReviewScreen> {
             onSelectionChanged: (s) => setState(() => _paymentMode = s.first),
           ),
           const SizedBox(height: Spacing.s),
-          TextField(
-            controller: _buyerNameController,
-            decoration: const InputDecoration(labelText: 'Buyer name (optional)'),
-          ),
-          const SizedBox(height: Spacing.s),
-          TextField(
-            controller: _buyerPhoneController,
-            keyboardType: TextInputType.phone,
-            onChanged: (_) {
-              if (_phoneError != null) setState(() => _phoneError = null);
-            },
-            decoration: InputDecoration(labelText: 'Customer phone (optional)', errorText: _phoneError),
-          ),
-          const SizedBox(height: Spacing.s),
+          if (kCustomersEnabled) ...[
+            _customerTile(context),
+            const SizedBox(height: Spacing.s),
+          ],
+          if (!kCustomersEnabled) ...[
+            TextField(
+              controller: _buyerNameController,
+              decoration: const InputDecoration(labelText: 'Buyer name (optional)'),
+            ),
+            const SizedBox(height: Spacing.s),
+            TextField(
+              controller: _buyerPhoneController,
+              keyboardType: TextInputType.phone,
+              onChanged: (_) {
+                if (_phoneError != null) setState(() => _phoneError = null);
+              },
+              decoration: InputDecoration(labelText: 'Customer phone (optional)', errorText: _phoneError),
+            ),
+            const SizedBox(height: Spacing.s),
+          ],
           TextField(
             controller: _doctorController,
             textCapitalization: TextCapitalization.words,

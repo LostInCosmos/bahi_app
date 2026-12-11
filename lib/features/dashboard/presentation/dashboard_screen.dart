@@ -18,6 +18,8 @@ import '../../invoice/models/invoice.dart';
 import '../../sales/data/sale_api.dart';
 import '../../sales/models/sale.dart';
 import '../../sales/presentation/sales_history_screen.dart';
+import '../../customers/presentation/customers_screen.dart';
+import '../../../core/config/customers.dart';
 import '../models/dashboard_stats.dart';
 
 /// The Home tab (DAS-186): what the shop did today and what needs attention,
@@ -124,6 +126,8 @@ class DashboardScreenState extends State<DashboardScreen> with TabScreen {
 
   void _openInventory([InventoryFilter? filter]) => widget.host.select('inventory', payload: filter);
 
+  void _openCustomers() => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const CustomersScreen()));
+
   void _openSales() => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const SalesHistoryPage()));
 
   @override
@@ -135,6 +139,7 @@ class DashboardScreenState extends State<DashboardScreen> with TabScreen {
         name: _name,
         onStartBilling: () => widget.host.select('sell'),
         onViewSales: _openSales,
+        onCustomers: kCustomersEnabled ? _openCustomers : null,
       ),
       const SizedBox(height: Spacing.l),
       if (data == null && _error != null) LoadFailed(_error!, onRetry: refresh),
@@ -178,7 +183,10 @@ class _Header extends StatelessWidget {
   final String? name;
   final VoidCallback onStartBilling;
   final VoidCallback onViewSales;
-  const _Header({required this.date, required this.name, required this.onStartBilling, required this.onViewSales});
+
+  /// Null while customers are switched off.
+  final VoidCallback? onCustomers;
+  const _Header({required this.date, required this.name, required this.onStartBilling, required this.onViewSales, this.onCustomers});
 
   @override
   Widget build(BuildContext context) {
@@ -208,6 +216,19 @@ class _Header extends StatelessWidget {
             ),
           ),
         ]),
+        if (onCustomers != null)
+          Padding(
+            padding: const EdgeInsets.only(top: Spacing.s),
+            child: SizedBox(
+              width: double.infinity,
+              child: OutlinedButton.icon(
+                key: const ValueKey('home-customers'),
+                onPressed: onCustomers,
+                icon: const Icon(Icons.people_outline),
+                label: const Text('Customers'),
+              ),
+            ),
+          ),
       ],
     );
   }

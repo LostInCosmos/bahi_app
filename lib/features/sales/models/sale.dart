@@ -312,6 +312,11 @@ class SaleDetail {
   final String? doctorName;
   final PaymentMode? paymentMode;
 
+  /// The customer and prescription the bill is linked to (customers-rx); null
+  /// when unlinked or from an older server.
+  final int? customerId;
+  final int? prescriptionId;
+
   /// The whole-sale discount, in rupees (DAS-214); null when there is none.
   final Discount? discount;
 
@@ -338,6 +343,8 @@ class SaleDetail {
     this.buyerPhone,
     this.doctorName,
     this.paymentMode,
+    this.customerId,
+    this.prescriptionId,
     this.discount,
     this.edited = false,
     this.editCount = 0,
@@ -367,6 +374,8 @@ class SaleDetail {
         buyerPhone: json.str('buyer_phone'),
         doctorName: json.str('doctor_name'),
         paymentMode: PaymentMode.fromWire(json.str('payment_mode')),
+        customerId: json.integer('customer_id'),
+        prescriptionId: json.integer('prescription_id'),
         discount: parseWireDiscount(json['discount']),
         edited: json.boolOr('edited'),
         editCount: json.integer('edit_count') ?? 0,
