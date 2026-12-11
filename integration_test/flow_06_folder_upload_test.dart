@@ -58,7 +58,7 @@ void main() {
     }
     await $.platform.mobile.takeCameraPhoto();
     await $('Adjust corners').waitUntilVisible(timeout: const Duration(seconds: 30));
-    await $('Confirm this page').tap();
+    await confirmCrop($);
 
     // Read and saved (the fake extractor's clean bill auto-saves). Then the
     // card hands over to the shop's list — which must hold it in this folder.
