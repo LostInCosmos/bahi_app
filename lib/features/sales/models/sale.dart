@@ -245,6 +245,9 @@ class SaleSummary {
   final int id;
   final String saleNo;
   final String saleDate;
+
+  /// The date as the server sent it: what the next page is asked from.
+  final String saleDateRaw;
   final String? buyerName;
   final double grandTotal;
 
@@ -255,15 +258,17 @@ class SaleSummary {
     required this.id,
     required this.saleNo,
     required this.saleDate,
+    String? saleDateRaw,
     this.buyerName,
     required this.grandTotal,
     this.edited = false,
-  });
+  }) : saleDateRaw = saleDateRaw ?? saleDate;
 
   factory SaleSummary.fromJson(Map<String, dynamic> json) => SaleSummary(
         id: json.intReq('id'),
         saleNo: json.strReq('sale_no'),
         saleDate: json.dateOnlyReq('sale_date'),
+        saleDateRaw: json.strReq('sale_date'),
         buyerName: json.str('buyer_name'),
         grandTotal: json.dblReq('grand_total'),
         edited: json.boolOr('edited'),

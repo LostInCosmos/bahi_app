@@ -7,6 +7,7 @@ import '../../../app/theme/app_theme.dart';
 import '../../../core/api/api_client.dart';
 import '../../../core/navigation/tab_screen.dart';
 import '../../../core/utils/format.dart';
+import '../../../core/utils/pager.dart';
 import '../../../core/utils/share_file.dart';
 import '../../../core/utils/snack.dart';
 import '../../../core/widgets/busy_button.dart';
@@ -44,7 +45,13 @@ class PurchasesScreenState extends State<PurchasesScreen> with TabScreen {
   final FolderController _folders = FolderController();
   int? _listedFolderId;
 
-  List<InvoiceSummary> _invoices = [];
+  /// The bills, a page at a time (DAS-219). [_fetchPage] asks with the filters
+  /// as they were at the last [refresh], so scrolling on never mixes a half-set
+  /// filter into a page.
+  late final Pager<InvoiceSummary> _pager = Pager(_fetchPage);
+  String? _qStart, _qEnd, _qGstin;
+  int? _qFolder;
+  bool _qUnfiled = false;
   bool _loading = false;
   bool _refreshAgain = false;
   bool _exporting = false;
@@ -70,6 +77,41 @@ class PurchasesScreenState extends State<PurchasesScreen> with TabScreen {
     _gstinController.dispose();
     _searchController.dispose();
     super.dispose();
+  }
+
+  Future<List<InvoiceSummary>> _fetchPage(InvoiceSummary? last, int limit) => ApiClient.instance.listInvoices(
+        startDate: _qStart,
+        endDate: _qEnd,
+        vendorGstin: _qGstin,
+        folderId: _qFolder,
+        unfiled: _qUnfiled,
+        limit: limit,
+        before: last,
+      );
+
+  /// Takes the filters as they are now and loads the first page.
+  Future<bool> _reloadBills() {
+    _qStart = isoDate(_startDate);
+    _qEnd = isoDate(_endDate);
+    _qGstin = _gstinController.text.trim();
+    // Searching looks in every folder; otherwise just this one.
+    _qFolder = _searching ? null : _folders.currentId;
+    _qUnfiled = !_searching && _folders.currentId == null;
+    _pager.pageSize = _searching ? 200 : kListPage;
+    return _pager.reload();
+  }
+
+  Future<void> _more() async {
+    if (await _pager.more() && mounted) setState(() {});
+  }
+
+  Future<void> _loadRest() async {
+    while (mounted && _pager.hasMore && !_pager.loadingMore) {
+      final changed = await _pager.more();
+      if (!changed || !mounted) return;
+      setState(() {});
+      if (_pager.moreError != null) return;
+    }
   }
 
   /// What the text box finds, on the loaded bills — no request per keystroke
@@ -118,19 +160,17 @@ class PurchasesScreenState extends State<PurchasesScreen> with TabScreen {
     try {
       // The folder tree and the bills load together; a failed tree load keeps
       // the last good tree and shows the bills regardless.
-      final results = await Future.wait([
+      final results = await Future.wait<Object?>([
         _folders.load(),
-        ApiClient.instance.listInvoices(
-          startDate: isoDate(_startDate),
-          endDate: isoDate(_endDate),
-          vendorGstin: _gstinController.text.trim(),
-          // Searching looks in every folder; otherwise just this one.
-          folderId: _searching ? null : _folders.currentId,
-          unfiled: !_searching && _folders.currentId == null,
-        ),
+        _reloadBills(),
       ]);
       if (!mounted) return;
-      setState(() => _invoices = results[1] as List<InvoiceSummary>);
+      if (results[1] == true) {
+        setState(() {});
+        // A filter or a typed search is totalled and matched on the phone, so
+        // it needs every bill it finds: the rest come at once, in big pages.
+        if (_searching) unawaited(_loadRest());
+      }
     } catch (e) {
       if (mounted) setState(() => _error = 'Could not load purchases: $e');
     } finally {
@@ -263,7 +303,8 @@ class PurchasesScreenState extends State<PurchasesScreen> with TabScreen {
   Widget build(BuildContext context) {
     final colors = Theme.of(context).colorScheme;
     // Once per build, not once per row.
-    final shown = searchPurchases(_invoices, _searchController.text);
+    final shown = searchPurchases(_pager.items, _searchController.text);
+    final footer = _pager.hasMore || _pager.loadingMore || _pager.moreError != null;
     final total = _searching ? PurchaseTotal.of(shown) : null;
     final header = <Widget>[
       DateRangeButtons(
@@ -351,12 +392,18 @@ class PurchasesScreenState extends State<PurchasesScreen> with TabScreen {
     ];
     return RefreshIndicator(
       onRefresh: refresh,
-      // Built as they scroll into view: a shop's purchases run to hundreds.
-      child: ListView.builder(
+      // Built as they scroll into view; the next page is asked for when the
+      // end comes near.
+      child: NearEndNotifier(
+        onNearEnd: _more,
+        child: ListView.builder(
         padding: const EdgeInsets.all(Spacing.l),
-        itemCount: header.length + shown.length,
+        itemCount: header.length + shown.length + (footer ? 1 : 0),
         itemBuilder: (context, i) {
           if (i < header.length) return header[i];
+          if (i >= header.length + shown.length) {
+            return PagerFooter(loading: _pager.loadingMore, error: _pager.moreError, onRetry: _more);
+          }
           final inv = shown[i - header.length];
           return _InvoiceRow(
             inv,
@@ -370,6 +417,7 @@ class PurchasesScreenState extends State<PurchasesScreen> with TabScreen {
             onMove: () => _moveInvoice(inv),
           );
         },
+        ),
       ),
     );
   }

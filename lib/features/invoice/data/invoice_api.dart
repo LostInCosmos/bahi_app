@@ -211,9 +211,16 @@ extension InvoiceApi on ApiClient {
     String? vendorGstin,
     int? folderId,
     bool unfiled = false,
+    int? limit,
+    InvoiceSummary? before,
   }) async {
     final res = await get('/invoices', query: {
       ..._purchaseDateRange(startDate, endDate),
+      if (limit != null) 'limit': '$limit',
+      if (before != null) ...{
+        'before_date': before.invoiceDateRaw,
+        'before_id': '${before.id}',
+      },
       if (vendorGstin != null && vendorGstin.isNotEmpty) 'vendor_gstin': vendorGstin,
       // Neither given = every bill, in any folder. `unfiled` is home.
       if (folderId != null) 'folder_id': '$folderId' else if (unfiled) 'unfiled': 'true',

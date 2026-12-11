@@ -118,10 +118,22 @@ extension SaleApi on ApiClient {
   Future<SaleDetail> getSaleDetail(int saleId) async =>
       SaleDetail.fromJson(ApiClient.jsonObject(await get('/sales/$saleId')));
 
+  /// Without [limit] the whole list, as old builds ask. With it, one page of
+  /// that many rows, newest first; [before] is the last row of the page
+  /// before (DAS-219).
   Future<List<SaleSummary>> listSales(
-      {String? startDate, String? endDate}) async {
-    final res =
-        await get('/sales', query: ApiClient.dateRange(startDate, endDate));
+      {String? startDate,
+      String? endDate,
+      int? limit,
+      SaleSummary? before}) async {
+    final res = await get('/sales', query: {
+      ...ApiClient.dateRange(startDate, endDate),
+      if (limit != null) 'limit': '$limit',
+      if (before != null) ...{
+        'before_date': before.saleDateRaw,
+        'before_id': '${before.id}',
+      },
+    });
     return ApiClient.listOf(res, SaleSummary.fromJson);
   }
 
