@@ -83,24 +83,30 @@ class DashboardScreenState extends State<DashboardScreen> with TabScreen {
     final to = isoDate(today)!;
     final catalog = ProductCatalog.instance;
     try {
-      final lists = await Future.wait<Object?>([
-        ApiClient.instance.listSales(startDate: from, endDate: to),
-        ApiClient.instance.listInvoices(startDate: from, endDate: to),
-        catalog.refresh(),
-        _loadShopName(),
-      ]);
+      // One summed answer from the server instead of every sale and bill of the
+      // month (DAS-219). A server without it (an error) gets the lists, as before.
+      final summary = ApiClient.instance
+          .salesSummary(startDate: from, endDate: to)
+          .then<Map<String, dynamic>?>((b) => b, onError: (_) => null);
+      final rest = await Future.wait<Object?>([summary, catalog.refresh(), _loadShopName()]);
       final failure = catalog.lastError;
       if (failure != null && catalog.index == null) throw failure;
-      final sales = lists[0] as List<SaleSummary>;
       final products = catalog.index?.products ?? const [];
+      var figures = figuresFromSummary(rest[0] as Map<String, dynamic>?, today);
+      if (figures == null) {
+        final lists = await Future.wait<Object?>([
+          ApiClient.instance.listSales(startDate: from, endDate: to),
+          ApiClient.instance.listInvoices(startDate: from, endDate: to),
+        ]);
+        final sales = lists[0] as List<SaleSummary>;
+        figures = (
+          sales: salesSummary(sales, today),
+          trend: salesTrend(sales, today),
+          purchases: purchasesSummary(lists[1] as List<InvoiceSummary>, today),
+        );
+      }
       if (!mounted) return;
-      setState(() => _data = _Figures(
-            today,
-            salesSummary(sales, today),
-            salesTrend(sales, today),
-            stockWatch(products, today),
-            purchasesSummary(lists[1] as List<InvoiceSummary>, today),
-          ));
+      setState(() => _data = _Figures(today, figures!.sales, figures.trend, stockWatch(products, today), figures.purchases));
     } catch (e) {
       if (mounted) setState(() => _error = 'Could not load the dashboard: $e');
     } finally {

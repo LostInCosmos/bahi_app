@@ -226,3 +226,58 @@ PurchasesSummary purchasesSummary(List<InvoiceSummary> invoices, DateTime today)
   }
   return PurchasesSummary(total, count);
 }
+
+
+/// The Home figures as the server's GET /sales/summary sent them (DAS-219): one
+/// row per day with activity, over the window [salesWindowStart]..today. A day
+/// missing from the answer had nothing, so it counts as zeros. Today is the
+/// last day, the month is the days from [monthStart], the chart is the last
+/// [kTrendDays] days; purchases are by the date on the bill (as the web's
+/// "Purchases this month"). Null when the answer is not one we can read: the
+/// caller then adds up the lists as before.
+({SalesSummary sales, List<TrendDay> trend, PurchasesSummary purchases})? figuresFromSummary(
+    Map<String, dynamic>? body, DateTime today) {
+  final rows = body?['days'];
+  if (rows is! List) return null;
+  final byDay = <String, Map<String, dynamic>>{};
+  for (final r in rows) {
+    if (r is Map<String, dynamic> && r['date'] is String) {
+      byDay[(r['date'] as String).substring(0, 10)] = r;
+    }
+  }
+  double dbl(Map<String, dynamic>? r, String k) => (r?[k] as num?)?.toDouble() ?? 0;
+  int count(Map<String, dynamic>? r, String k) => (r?[k] as num?)?.toInt() ?? 0;
+
+  final todayIso = isoDate(today)!;
+  final month = monthStart(today);
+  var monthTotal = 0.0, purchasesTotal = 0.0;
+  var monthCount = 0, purchaseCount = 0;
+  byDay.forEach((date, r) {
+    if (date.compareTo(month) >= 0 && date.compareTo(todayIso) <= 0) {
+      monthTotal += dbl(r, 'sales_total');
+      monthCount += count(r, 'sales_count');
+      purchasesTotal += dbl(r, 'purchases_total');
+      purchaseCount += count(r, 'purchases_count');
+    }
+  });
+  final t = byDay[todayIso];
+  final todayCount = count(t, 'sales_count');
+  final todayTotal = dbl(t, 'sales_total');
+  return (
+    sales: SalesSummary(
+      todayTotal: todayTotal,
+      todayCount: todayCount,
+      averageBill: todayCount > 0 ? todayTotal / todayCount : null,
+      monthTotal: monthTotal,
+      monthCount: monthCount,
+    ),
+    trend: [
+      for (var i = kTrendDays - 1; i >= 0; i--)
+        () {
+          final date = isoDate(_addDays(today, -i))!;
+          return TrendDay(date, dbl(byDay[date], 'sales_total'), isToday: i == 0);
+        }(),
+    ],
+    purchases: PurchasesSummary(purchasesTotal, purchaseCount),
+  );
+}
