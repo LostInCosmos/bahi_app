@@ -12,6 +12,22 @@ import '../../../core/widgets/inline_message.dart';
 import '../data/invoice_api.dart';
 import '../models/invoice.dart';
 
+/// What a line's discount saves, as "Discount ₹7.64 (5%)": both figures, the
+/// missing one worked out here from the line's amount (qty × rate, the base the
+/// server takes a discount from). Only what is known is shown when there is no
+/// amount to work from. Null when the line has no discount. Same wording as the web app.
+String? lineDiscountText(LineItem item) {
+  final gross = item.qty != null && item.rate != null ? item.qty! * item.rate! : null;
+  double? pct = (item.discountPct ?? 0) > 0 ? item.discountPct : null;
+  double? amt = (item.discountAmount ?? 0) > 0 ? item.discountAmount : null;
+  if (pct == null && amt != null && gross != null && gross > 0) pct = amt / gross * 100;
+  if (amt == null && pct != null && gross != null && gross > 0) amt = gross * pct / 100;
+  if (pct != null && amt != null) return 'Discount ₹${wholeOrFixed2(amt)} (${percent(pct)})';
+  if (amt != null) return 'Discount ₹${wholeOrFixed2(amt)}';
+  if (pct != null) return 'Discount ${percent(pct)}';
+  return null;
+}
+
 class InvoiceDetailScreen extends StatefulWidget {
   final int invoiceId;
   const InvoiceDetailScreen({super.key, required this.invoiceId});
@@ -156,6 +172,14 @@ class _InvoiceDetailScreenState extends State<InvoiceDetailScreen> {
                                   ' • GST ${percent(item.gstPct ?? 0)}',
                                   style: Theme.of(context).textTheme.bodySmall,
                                 ),
+                                if (lineDiscountText(item) != null)
+                                  Text(
+                                    lineDiscountText(item)!,
+                                    style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                                          color: Theme.of(context).colorScheme.primary,
+                                          fontWeight: FontWeight.w600,
+                                        ),
+                                  ),
                               ],
                             ),
                           ),
