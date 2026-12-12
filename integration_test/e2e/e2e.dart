@@ -120,6 +120,19 @@ Future<void> tapLogOut(PatrolIntegrationTester $) async {
   await $(IconButton).which<IconButton>((b) => b.tooltip == 'Log out').tap();
 }
 
+/// Confirms the crop screen once the photo has decoded. The screen (and its
+/// title) is up at once, but "Confirm this page" stays disabled until the
+/// photo has loaded and the handles are placed; a tap before that does
+/// nothing, which left flow 14 on "Adjust corners" in a loaded full run.
+Future<void> confirmCrop(PatrolIntegrationTester $) async {
+  final button = find.widgetWithText(FilledButton, 'Confirm this page');
+  for (var i = 0; i < 120; i++) {
+    if (button.evaluate().isNotEmpty && $.tester.widget<FilledButton>(button).onPressed != null) break;
+    await $.pump(const Duration(milliseconds: 500));
+  }
+  await $('Confirm this page').tap();
+}
+
 /// Dismisses the keyboard if a field left it up (a tab bar under a keyboard
 /// is off screen).
 Future<void> hideKeyboard(PatrolIntegrationTester $) async {

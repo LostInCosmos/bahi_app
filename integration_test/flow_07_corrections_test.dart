@@ -58,7 +58,7 @@ void main() {
     }
     await $.platform.mobile.takeCameraPhoto();
     await $('Adjust corners').waitUntilVisible(timeout: const Duration(seconds: 30));
-    await $('Confirm this page').tap();
+    await confirmCrop($);
 
     await _flagged($).waitUntilExists(timeout: E2E.billSaved);
     await steps.shot('flagged');

@@ -35,7 +35,7 @@ void main() {
 
     await $('Adjust corners').waitUntilVisible(timeout: const Duration(seconds: 30));
     await steps.shot('crop');
-    await $('Confirm this page').tap();
+    await confirmCrop($);
 
     // Uploaded, read and saved. Either this phone's card says so (its badge is
     // an icon), or the card has already been handed over to the shop's list

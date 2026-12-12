@@ -38,17 +38,7 @@ Future<void> _photograph(PatrolIntegrationTester $) async {
   }
   await $.platform.mobile.takeCameraPhoto();
   await $('Adjust corners').waitUntilVisible(timeout: const Duration(seconds: 30));
-  await $('Confirm this page').tap();
-  // In a full run this tap was twice seen to leave the crop screen up (the
-  // screenshot showed "Adjust corners" still there, nothing busy): the same
-  // flow alone passes. Tap again if the screen has not gone after 10 s.
-  for (var i = 0; i < 20 && $('Adjust corners').exists; i++) {
-    await $.pump(const Duration(milliseconds: 500));
-  }
-  if ($('Adjust corners').exists) {
-    debugPrint('E2E flow 14: crop screen still up, tapping Confirm again');
-    await $('Confirm this page').tap();
-  }
+  await confirmCrop($);
 }
 
 Future<void> _openFlagged(PatrolIntegrationTester $) async {
