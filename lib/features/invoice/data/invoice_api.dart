@@ -221,6 +221,26 @@ extension InvoiceApi on ApiClient {
     return ApiClient.listOf(res, InvoiceSummary.fromJson);
   }
 
+  /// DAS-223: renames one medicine on a saved bill; [index] is the line's
+  /// 0-based place in the detail's line items. Answers the whole bill, each
+  /// line saying whether it joined one of our medicines. 409 while our team is
+  /// checking the bill (the server's own words), 422 for an empty or too long
+  /// name. Only the name and its link change, never a quantity, rate or stock.
+  Future<({InvoiceDetail detail, bool linked, String? masterName})> renameInvoiceLine(
+      int invoiceId, int index, String productName) async {
+    final body = ApiClient.jsonObject(
+        await patchJson('/invoices/$invoiceId/lines/$index', {'product_name': productName}));
+    // The two answers about the new name are on the renamed line only: read
+    // here, not on LineItem, which is also what a save sends.
+    final lines = body['line_items'];
+    final line = lines is List && index < lines.length ? lines[index] : null;
+    return (
+      detail: InvoiceDetail.fromJson(body),
+      linked: line is Map && line['linked_to_master'] == true,
+      masterName: line is Map ? line['master_name'] as String? : null,
+    );
+  }
+
   Future<InvoiceDetail> getInvoiceDetail(int invoiceId) async =>
       InvoiceDetail.fromJson(ApiClient.jsonObject(await get('/invoices/$invoiceId')));
 
