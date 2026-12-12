@@ -23,7 +23,7 @@ void main() {
     }
     await $.platform.mobile.takeCameraPhoto();
     await $('Adjust corners').waitUntilVisible(timeout: const Duration(seconds: 30));
-    await $('Confirm this page').tap();
+    await confirmCrop($);
     await $(find.byElementPredicate((e) {
       final w = e.widget;
       if (w is BatchItemCard) return w.item.status == BatchItemStatus.saved;

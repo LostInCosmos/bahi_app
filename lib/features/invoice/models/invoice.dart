@@ -545,6 +545,9 @@ class InvoiceSummary {
   final String vendorName;
   final String invoiceNo;
   final String invoiceDate;
+
+  /// The date as the server sent it: what the next page is asked from.
+  final String invoiceDateRaw;
   final double grandTotal;
   final bool reviewed;
   final String extractionMethod;
@@ -556,11 +559,12 @@ class InvoiceSummary {
     required this.vendorName,
     required this.invoiceNo,
     required this.invoiceDate,
+    String? invoiceDateRaw,
     required this.grandTotal,
     required this.reviewed,
     required this.extractionMethod,
     this.folderId,
-  });
+  }) : invoiceDateRaw = invoiceDateRaw ?? invoiceDate;
 
   factory InvoiceSummary.fromJson(Map<String, dynamic> json) => InvoiceSummary(
         id: json.intReq('id'),
@@ -568,6 +572,7 @@ class InvoiceSummary {
         vendorName: json.strReq('vendor_name'),
         invoiceNo: json.strReq('invoice_no'),
         invoiceDate: json.dateOnlyReq('invoice_date'),
+        invoiceDateRaw: json.strReq('invoice_date'),
         grandTotal: json.dblReq('grand_total'),
         reviewed: json.boolReq('reviewed'),
         extractionMethod: json.strReq('extraction_method'),
