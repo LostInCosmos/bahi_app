@@ -103,7 +103,8 @@ if [ "${E2E_NO_SERVER:-}" != 1 ]; then
   (cd "$BACKEND_DIR" && E2E_PORT="$PORT" E2E_FAKE_OUTCOME="${E2E_FAKE_OUTCOME-clean}" FAKE_EXTRACTOR_REPEAT_NUMBER=false ops/e2e_server.sh up) \
     || die "server did not start"
 fi
-SEED="$BACKEND_DIR/.e2e/seed.json"
+E2E_DIR="$BACKEND_DIR/.e2e"; [ "$PORT" != 8000 ] && E2E_DIR="$BACKEND_DIR/.e2e-$PORT"  # the server keeps its state per port
+SEED="$E2E_DIR/seed.json"
 [ -f "$SEED" ] || die "no seed at $SEED"
 seed() { python3 -c "import json,sys; d=json.load(open(sys.argv[1]))
 for k in sys.argv[2].split('.'): d=d[int(k)] if k.isdigit() else d[k]

@@ -7,6 +7,7 @@ import '../../../core/api/api_client.dart';
 import '../../../core/disk/bill_image_cache.dart';
 import '../../../core/utils/offset_2d.dart';
 import '../models/invoice.dart';
+import '../models/master_suggestion.dart';
 import '../models/job_status.dart';
 import '../models/purchase_export.dart';
 import '../../../core/api/idempotency.dart';
@@ -237,10 +238,11 @@ extension InvoiceApi on ApiClient {
   /// line saying whether it joined one of our medicines. 409 while our team is
   /// checking the bill (the server's own words), 422 for an empty or too long
   /// name. Only the name and its link change, never a quantity, rate or stock.
-  Future<({InvoiceDetail detail, bool linked, String? masterName})> renameInvoiceLine(
-      int invoiceId, int index, String productName) async {
-    final body = ApiClient.jsonObject(
-        await patchJson('/invoices/$invoiceId/lines/$index', {'product_name': productName}));
+  Future<({InvoiceDetail detail, bool linked, String? masterName, String result})> renameInvoiceLine(
+      int invoiceId, int index, String productName, {int? masterId}) async {
+    // A picked master (DAS-224): the line takes its name and connects to it only.
+    final body = ApiClient.jsonObject(await patchJson(
+        '/invoices/$invoiceId/lines/$index', {'product_name': productName, if (masterId != null) 'master_id': masterId}));
     // The two answers about the new name are on the renamed line only: read
     // here, not on LineItem, which is also what a save sends.
     final lines = body['line_items'];
@@ -249,7 +251,26 @@ extension InvoiceApi on ApiClient {
       detail: InvoiceDetail.fromJson(body),
       linked: line is Map && line['linked_to_master'] == true,
       masterName: line is Map ? line['master_name'] as String? : null,
+      result: renameResultOf(body, line),
     );
+  }
+
+  /// DAS-224: master medicines for what is typed (GET /catalog/suggest, at
+  /// most 8 rows; the server wants two letters and does the fuzzy matching).
+  /// Throws what the server refused with (a 429 when asked too fast): the
+  /// caller shows nothing then.
+  Future<List<MasterSuggestion>> suggestMedicineNames(String q) async =>
+      MasterSuggestion.fromAnswer(ApiClient.jsonObject(await get('/catalog/suggest', query: {'q': q})));
+
+  /// DAS-224: how the new name landed: `matched`, `sent_to_admin` or
+  /// `not_connected`, from the PATCH answer's `rename_result` (the line's own
+  /// as a second source). A server that sends neither (before DAS-224) only
+  /// says linked or not: linked is matched, the rest was sent for checking.
+  static String renameResultOf(Map<String, dynamic> body, Object? line) {
+    for (final v in [body['rename_result'], if (line is Map) line['rename_result']]) {
+      if (v == 'matched' || v == 'sent_to_admin' || v == 'not_connected') return v as String;
+    }
+    return line is Map && line['linked_to_master'] == true ? 'matched' : 'sent_to_admin';
   }
 
   Future<InvoiceDetail> getInvoiceDetail(int invoiceId) async =>
