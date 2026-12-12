@@ -213,9 +213,13 @@ extension InvoiceApi on ApiClient {
     bool unfiled = false,
     int? limit,
     InvoiceSummary? before,
+
+    /// The dates are the date on the bill (the server's default), not the day
+    /// it was uploaded: what the Day page and the dashboard's purchases use.
+    bool byBillDate = false,
   }) async {
     final res = await get('/invoices', query: {
-      ..._purchaseDateRange(startDate, endDate),
+      ...(byBillDate ? ApiClient.dateRange(startDate, endDate) : _purchaseDateRange(startDate, endDate)),
       if (limit != null) 'limit': '$limit',
       if (before != null) ...{
         'before_date': before.invoiceDateRaw,
