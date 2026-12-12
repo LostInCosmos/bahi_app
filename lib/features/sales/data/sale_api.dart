@@ -159,6 +159,11 @@ extension SaleApi on ApiClient {
   Future<Map<String, dynamic>> salesSummary({required String startDate, required String endDate}) async =>
       ApiClient.jsonObject(await get('/sales/summary', query: ApiClient.dateRange(startDate, endDate)));
 
+  /// GET /sales/day-items: a page of the medicines sold on one day, with
+  /// purchase rate, MRP and margin (DAS-222). A 404 is a server without it.
+  Future<Map<String, dynamic>> salesDayItems({required String date, required int limit, required int offset}) async =>
+      ApiClient.jsonObject(await get('/sales/day-items', query: {'date': date, 'limit': '$limit', 'offset': '$offset'}));
+
   Future<Uint8List> exportSalesExcel(
           {String? startDate, String? endDate}) async =>
       (await get('/export/sales-excel',

@@ -13,6 +13,7 @@ import '../../sales/data/sale_api.dart';
 import '../../sales/models/sale.dart';
 import '../../sales/presentation/sales_history_screen.dart';
 import '../models/day_view.dart';
+import 'profit_screen.dart';
 
 /// One day in the shop: what was sold, what was bought and the day's totals
 /// (DAS-222, the web's DayScreen). Opened from Home's sales card and each bar
@@ -310,8 +311,6 @@ class _DayScreenState extends State<DayScreen> {
     final tiles = <Widget>[
       _Tile('Purchases', rupeesWhole(s.purchasesTotal),
           plural(s.purchaseCount, 'bill')),
-      if (s.profit != null)
-        _Tile('Profit', rupeesWhole(s.profit!), 'for the day'),
       if (s.fromServer && s.saleCount > 0) ...[
         _Tile('Discount given', rupeesWhole(s.discount), 'on the sales'),
         _Tile('GST collected', rupeesWhole(s.gst), 'on the sales'),
@@ -387,6 +386,15 @@ class _DayScreenState extends State<DayScreen> {
           ]),
         ),
       ),
+      if (s.profit != null)
+        Padding(
+          padding: const EdgeInsets.only(bottom: Spacing.xs),
+          child: _ProfitTile(
+              profit: s.profit!,
+              missing: s.profitMissing,
+              onTap: () => Navigator.of(context).push(MaterialPageRoute(
+                  builder: (_) => ProfitScreen(date: _date, now: widget.now)))),
+        ),
       for (var i = 0; i < tiles.length; i += 2)
         Padding(
           padding: const EdgeInsets.only(bottom: Spacing.xs),
@@ -450,6 +458,51 @@ class _DayScreenState extends State<DayScreen> {
                     fontWeight: FontWeight.w700,
                     color: on ? colors.onPrimary : colors.onSurface)),
           ),
+        ),
+      ),
+    );
+  }
+}
+
+/// The day's margin at MRP (DAS-222, the web's profit tile): above the other
+/// tiles, shown only when the server sends a profit; opens the medicine list.
+class _ProfitTile extends StatelessWidget {
+  final double profit;
+  final int missing;
+  final VoidCallback onTap;
+  const _ProfitTile({required this.profit, required this.missing, required this.onTap});
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = Theme.of(context).colorScheme;
+    final muted = colors.onSurfaceVariant;
+    return Card(
+      key: const ValueKey('day-profit-tile'),
+      shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(AppRadius.card),
+          side: BorderSide(color: colors.primary.withValues(alpha: 0.6))),
+      child: InkWell(
+        borderRadius: BorderRadius.circular(AppRadius.card),
+        onTap: onTap,
+        child: Padding(
+          padding: const EdgeInsets.all(Spacing.m),
+          child: Row(children: [
+            Expanded(
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Text('Profit · margin at MRP, before discounts', style: TextStyle(fontSize: 12, color: muted)),
+                Text(rupeesWhole(profit),
+                    key: const ValueKey('day-profit-value'),
+                    style: TextStyle(fontSize: 28, fontWeight: FontWeight.w800, color: marginGreen(context))),
+                Text('Tap to see each medicine', style: TextStyle(fontSize: 12, color: muted)),
+                if (missing > 0)
+                  Text(
+                      '$missing ${missing == 1 ? 'item has' : 'items have'} no purchase rate and ${missing == 1 ? 'is' : 'are'} not counted',
+                      key: const ValueKey('day-profit-missing'),
+                      style: const TextStyle(fontSize: 12, color: Color(0xFFF2C76B))),
+              ]),
+            ),
+            Icon(Icons.chevron_right, color: colors.primary),
+          ]),
         ),
       ),
     );

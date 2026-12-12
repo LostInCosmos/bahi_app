@@ -174,6 +174,7 @@ DEFINES=(
   --dart-define "E2E_VENDOR=$(seed supplier.name)"
   --dart-define "SALE_EDIT=true"
   --dart-define "RENAME_LINE=true"   # DAS-223
+  --dart-define "DAY_PROFIT=true"   # DAS-222 profit tile and list
   --dart-define "CUSTOMERS=true"   # DAS-216; the seed below adds a second shop and 62 customers
   --dart-define "E2E_OTHER_EMAIL=$(seed other_shop.login.email)"
   --dart-define "E2E_OTHER_PASSWORD=$(seed other_shop.login.password)"
