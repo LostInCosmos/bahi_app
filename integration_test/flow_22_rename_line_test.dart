@@ -38,9 +38,28 @@ void main() {
     await $(find.textContaining('Matched to DOLO 650 TAB')).waitUntilVisible(timeout: const Duration(seconds: 20));
     await steps.shot('matched');
 
-    // The bill under admin review: the server's own words, the sheet stays, Close.
+    // The line that just joined a master is locked now: no pencil on it, the
+    // lock on the line after the bill is opened again.
+    expect($(const ValueKey('line-edit-0')).exists, isFalse, reason: 'a matched line cannot be renamed again');
+    await $.platform.android.pressBack();
+    await $(find.textContaining('SEED-1')).waitUntilVisible(timeout: const Duration(seconds: 20));
+    await $(find.textContaining('SEED-1')).tap();
+    await $(find.textContaining("Verified · name can't be changed")).waitUntilVisible(timeout: const Duration(seconds: 20));
+    expect($(const ValueKey('line-edit-0')).exists, isFalse);
+    expect($(const ValueKey('line-edit-1')).exists, isTrue, reason: 'only the linked line is locked');
+    await steps.shot('locked');
+
+    // A bill whose line was already master-linked.
+    await $.platform.android.pressBack();
+    await $(find.textContaining('SEED-3')).waitUntilVisible(timeout: const Duration(seconds: 20));
+    await $(find.textContaining('SEED-3')).tap();
+    await $(find.textContaining("Verified · name can't be changed")).waitUntilVisible(timeout: const Duration(seconds: 20));
+    expect($(const ValueKey('line-edit-0')).exists, isFalse);
+    await steps.shot('already-linked');
     await $.platform.android.pressBack();
     await $(find.textContaining('SEED-2')).waitUntilVisible(timeout: const Duration(seconds: 20));
+
+    // The bill under admin review: the server's own words, the sheet stays, Close.
     await $(find.textContaining('SEED-2')).tap();
     await $(const ValueKey('line-edit-0')).waitUntilVisible(timeout: const Duration(seconds: 20));
     await $(const ValueKey('line-edit-0')).tap();
