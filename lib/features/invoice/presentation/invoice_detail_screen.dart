@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
@@ -108,6 +109,7 @@ class _InvoiceDetailScreenState extends State<InvoiceDetailScreen> {
   Widget _line(BuildContext context, LineItem item, int n) {
     final colors = Theme.of(context).colorScheme;
     final r = _renamed[n];
+    final locked = n < (_detail?.lineRenameLocked.length ?? 0) && _detail!.lineRenameLocked[n];
     final small = Theme.of(context).textTheme.bodySmall;
     return Card(
       margin: const EdgeInsets.only(bottom: Spacing.s),
@@ -135,6 +137,20 @@ class _InvoiceDetailScreenState extends State<InvoiceDetailScreen> {
                     lineDiscountText(item)!,
                     style: small?.copyWith(color: colors.primary, fontWeight: FontWeight.w600),
                   ),
+                // A medicine linked to a master or already verified is not renamed
+                // (the server says so per line): no pencil, a lock chip instead.
+                if (kRenameLineEnabled && locked && r == null)
+                  Padding(
+                    padding: const EdgeInsets.only(top: Spacing.xs),
+                    child: Container(
+                      key: ValueKey('line-verified-$n'),
+                      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 3),
+                      decoration: BoxDecoration(
+                          color: colors.surfaceContainerHighest, borderRadius: BorderRadius.circular(AppRadius.chip)),
+                      child: Text("🔒 Verified · name can't be changed",
+                          style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: colors.onSurfaceVariant)),
+                    ),
+                  ),
                 if (r != null) ...[
                   const SizedBox(height: Spacing.xs),
                   Container(
@@ -156,7 +172,7 @@ class _InvoiceDetailScreenState extends State<InvoiceDetailScreen> {
               ],
             ),
           ),
-          if (kRenameLineEnabled)
+          if (kRenameLineEnabled && !locked)
             IconButton(
               key: ValueKey('line-edit-$n'),
               tooltip: 'Edit medicine name: ${item.productName}',
@@ -166,6 +182,18 @@ class _InvoiceDetailScreenState extends State<InvoiceDetailScreen> {
         ]),
       ),
     );
+  }
+
+  /// The bill again, quietly (the photos stay as they are).
+  Future<void> _refresh() async {
+    try {
+      final detail = await ApiClient.instance.getInvoiceDetail(widget.invoiceId);
+      if (mounted) {
+        setState(() => _detail = detail);
+      }
+    } catch (_) {
+      // The sheet's refusal already told the shopkeeper; nothing more to say.
+    }
   }
 
   /// The sheet for line [index]. The server answers the whole bill: show it,
@@ -183,7 +211,18 @@ class _InvoiceDetailScreenState extends State<InvoiceDetailScreen> {
         name: detail.lineItems[index].productName,
         onSave: (name) async {
           final was = detail.lineItems[index].productName;
-          final next = await ApiClient.instance.renameInvoiceLine(widget.invoiceId, index, name);
+          final ({InvoiceDetail detail, bool linked, String? masterName}) next;
+          try {
+            next = await ApiClient.instance.renameInvoiceLine(widget.invoiceId, index, name);
+          } on ApiException catch (e) {
+            // Refused (under review, or the medicine got verified meanwhile):
+            // the sheet shows the server's words; the bill is read again so
+            // the line shows what is true now, locked or not.
+            if (e.statusCode == 409) {
+              unawaited(_refresh());
+            }
+            rethrow;
+          }
           if (!mounted) {
             return;
           }

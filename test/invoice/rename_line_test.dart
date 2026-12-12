@@ -20,7 +20,7 @@ http.Response _json(Object body, [int status = 200]) =>
         headers: {'content-type': 'application/json'});
 
 Map<String, dynamic> _bill(
-        {String name = 'UPRISE D3 60K SYP', bool? linked, String? master}) =>
+        {String name = 'UPRISE D3 60K SYP', bool? linked, String? master, bool locked = false}) =>
     {
       'id': 9,
       'vendor_gstin': '09AAXPM1232H1ZG',
@@ -41,6 +41,7 @@ Map<String, dynamic> _bill(
           'rate': 73.45,
           'gst_pct': 5,
           'hsn_code': '30045036',
+          if (locked) 'rename_locked': true,
           if (linked != null) 'linked_to_master': linked,
           if (master != null) 'master_name': master,
         },
@@ -49,7 +50,9 @@ Map<String, dynamic> _bill(
     };
 
 class _Server {
-  _Server({this.patchStatus = 200, this.patchBody});
+  _Server({this.patchStatus = 200, this.patchBody, this.locked = false});
+  final bool locked;
+  var _lockedNow = false;
   final int patchStatus;
   final Object? patchBody;
   final patches = <String>[];
@@ -59,6 +62,7 @@ class _Server {
         if (req.method == 'PATCH' && req.url.path == '/invoices/9/lines/0') {
           patches.add(req.url.path);
           patchSent = jsonDecode(req.body) as Map<String, dynamic>;
+          if (patchStatus == 409) _lockedNow = true; // the server now says the line is locked
           return _json(
               patchBody ??
                   _bill(
@@ -67,7 +71,7 @@ class _Server {
                       master: 'UPRISE-D3 60K SYRUP'),
               patchStatus);
         }
-        if (req.url.path == '/invoices/9') return _json(_bill());
+        if (req.url.path == '/invoices/9') return _json(_bill(locked: locked || _lockedNow));
         return http.Response('', 404); // the bill photo
       });
 }
@@ -136,6 +140,19 @@ void main() {
     expect(find.text('✓ Matched to UPRISE-D3 60K SYRUP'), findsOneWidget);
   });
 
+  testWidgets('a line the server marks rename_locked has no pencil and says Verified; the other keeps its pencil', (tester) async {
+    await _open(tester, _Server(locked: true));
+    expect(find.byKey(const ValueKey('line-edit-0')), findsNothing);
+    expect(find.byKey(const ValueKey('line-verified-0')), findsOneWidget);
+    expect(find.byKey(const ValueKey('line-edit-1')), findsOneWidget, reason: 'only the first line is locked');
+  });
+
+  testWidgets('a server that does not say rename_locked leaves every pencil', (tester) async {
+    await _open(tester, _Server());
+    expect(find.byKey(const ValueKey('line-edit-0')), findsOneWidget);
+    expect(find.byKey(const ValueKey('line-verified-0')), findsNothing);
+  });
+
   testWidgets(
       'saved as typed: an amber chip that says it was sent for checking',
       (tester) async {
@@ -201,5 +218,9 @@ void main() {
     await tester.tap(find.byKey(const ValueKey('rename-close')));
     await tester.pumpAndSettle();
     expect(find.text('Medicine name'), findsNothing);
+    // The bill was read again: the line now shows locked, with no pencil.
+    await _settle(tester);
+    expect(find.text("🔒 Verified · name can't be changed"), findsOneWidget);
+    expect(find.byKey(const ValueKey('line-edit-0')), findsNothing);
   });
 }
