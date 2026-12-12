@@ -22,7 +22,8 @@ void main() {
     await $(const ValueKey('home-today-card')).tap();
     await $(const ValueKey('day-sales-total')).waitUntilVisible(timeout: const Duration(seconds: 30));
     await $('Today').waitUntilVisible();
-    await $(find.textContaining('1 bill')).waitUntilVisible(timeout: const Duration(seconds: 20));
+    // Earlier flows in a full run sold today too, so no fixed count: the totals line shows.
+    await $(find.textContaining(' · average')).waitUntilVisible(timeout: const Duration(seconds: 20));
     await steps.shot('day-today');
 
     await $(const ValueKey('day-tab-purchases')).tap();
