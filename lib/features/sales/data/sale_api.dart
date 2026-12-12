@@ -141,6 +141,12 @@ extension SaleApi on ApiClient {
     return ApiClient.listOf(res, SaleSummary.fromJson);
   }
 
+  /// GET /sales/summary (DAS-222): one row per day with a sale or a purchase
+  /// bill, summed on the server, plus `totals`. Both dates are required and
+  /// inclusive; the server allows at most 400 days.
+  Future<Map<String, dynamic>> salesSummary({required String startDate, required String endDate}) async =>
+      ApiClient.jsonObject(await get('/sales/summary', query: ApiClient.dateRange(startDate, endDate)));
+
   Future<Uint8List> exportSalesExcel(
           {String? startDate, String? endDate}) async =>
       (await get('/export/sales-excel',

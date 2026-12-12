@@ -21,6 +21,8 @@ import '../../sales/presentation/sales_history_screen.dart';
 import '../../customers/presentation/customers_screen.dart';
 import '../../../core/config/customers.dart';
 import '../models/dashboard_stats.dart';
+import '../models/day_view.dart';
+import 'day_screen.dart';
 
 /// The Home tab (DAS-186): what the shop did today and what needs attention,
 /// worked out on the phone from the lists the other tabs fetch (see
@@ -124,6 +126,9 @@ class DashboardScreenState extends State<DashboardScreen> with TabScreen {
     if (mounted && _name != _shopName) setState(() => _name = _shopName);
   }
 
+  /// The Day page (DAS-222): from the sales card, today; from a chart bar, that day.
+  void _openDay(String date) => Navigator.of(context).push(MaterialPageRoute(builder: (_) => DayScreen(date: date)));
+
   void _openInventory([InventoryFilter? filter]) => widget.host.select('inventory', payload: filter);
 
   void _openCustomers() => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const CustomersScreen()));
@@ -160,7 +165,7 @@ class DashboardScreenState extends State<DashboardScreen> with TabScreen {
             child: TextButton(onPressed: refresh, child: const Text('Try again')),
           ),
         ],
-        _Hero(data: data),
+        _Hero(data: data, onOpenDay: _openDay),
         const SizedBox(height: Spacing.m),
         _Tiles(watch: data.watch, purchases: data.purchases, onInventory: _openInventory, host: widget.host),
         const SizedBox(height: Spacing.m),
@@ -236,7 +241,8 @@ class _Header extends StatelessWidget {
 
 class _Hero extends StatelessWidget {
   final _Figures data;
-  const _Hero({required this.data});
+  final void Function(String date) onOpenDay;
+  const _Hero({required this.data, required this.onOpenDay});
 
   @override
   Widget build(BuildContext context) {
@@ -250,7 +256,11 @@ class _Hero extends StatelessWidget {
         );
     return Card(
       color: colors.primaryContainer,
-      child: Padding(
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(
+        key: const ValueKey('home-today-card'),
+        onTap: () => onOpenDay(dayIso(data.today)),
+        child: Padding(
         padding: const EdgeInsets.all(Spacing.l),
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
           Text("Today's sales", style: TextStyle(color: colors.onPrimaryContainer.withValues(alpha: 0.8))),
@@ -269,8 +279,9 @@ class _Hero extends StatelessWidget {
             fact('This month', rupeesWhole(s.monthTotal)),
           ]),
           const SizedBox(height: Spacing.l),
-          _Trend(days: data.trend),
+          _Trend(days: data.trend, onOpenDay: onOpenDay),
         ]),
+      ),
       ),
     );
   }
@@ -278,7 +289,8 @@ class _Hero extends StatelessWidget {
 
 class _Trend extends StatelessWidget {
   final List<TrendDay> days;
-  const _Trend({required this.days});
+  final void Function(String date) onOpenDay;
+  const _Trend({required this.days, required this.onOpenDay});
 
   @override
   Widget build(BuildContext context) {
@@ -299,13 +311,22 @@ class _Trend extends StatelessWidget {
               Expanded(
                 child: Padding(
                   padding: const EdgeInsets.symmetric(horizontal: 1.5),
-                  child: Tooltip(
-                    message: '${shortDate(DateTime.parse(d.date))}: ${rupees(d.total)}',
-                    child: Container(
-                      height: max > 0 ? (d.total / max * height).clamp(3.0, height) : 3,
-                      decoration: BoxDecoration(
-                        color: d.isToday ? colors.primary : colors.onPrimaryContainer.withValues(alpha: 0.35),
-                        borderRadius: BorderRadius.circular(3),
+                  child: GestureDetector(
+                    key: ValueKey('home-bar-${d.date}'),
+                    behavior: HitTestBehavior.opaque,
+                    onTap: () => onOpenDay(d.date),
+                    // The whole column is the tap target, not only a 3 px bar.
+                    child: Align(
+                      alignment: Alignment.bottomCenter,
+                      child: Tooltip(
+                        message: '${shortDate(DateTime.parse(d.date))}: ${rupees(d.total)}',
+                        child: Container(
+                          height: max > 0 ? (d.total / max * height).clamp(3.0, height) : 3,
+                          decoration: BoxDecoration(
+                            color: d.isToday ? colors.primary : colors.onPrimaryContainer.withValues(alpha: 0.35),
+                            borderRadius: BorderRadius.circular(3),
+                          ),
+                        ),
                       ),
                     ),
                   ),

@@ -113,15 +113,23 @@ class SalesHistoryScreenState extends State<SalesHistoryScreen> with TabScreen {
       child: ListView.builder(
         padding: const EdgeInsets.all(Spacing.l),
         itemCount: header.length + _sales.length,
-        itemBuilder: (context, i) => i < header.length ? header[i] : _SaleRow(_sales[i - header.length]),
+        itemBuilder: (context, i) => i < header.length ? header[i] : SaleRow(_sales[i - header.length]),
       ),
     );
   }
 }
 
-class _SaleRow extends StatelessWidget {
+/// One sale as a card: its number and buyer, the date and the total; opens the
+/// receipt. Also the Day page's sales rows.
+class SaleRow extends StatelessWidget {
   final SaleSummary sale;
-  const _SaleRow(this.sale);
+  const SaleRow(this.sale, {super.key, this.onClosed, this.showDate = true});
+
+  /// The Day page is already one date, so its rows leave it out.
+  final bool showDate;
+
+  /// Called when the receipt has closed (the bill may have been edited).
+  final VoidCallback? onClosed;
 
   @override
   Widget build(BuildContext context) {
@@ -134,9 +142,9 @@ class _SaleRow extends StatelessWidget {
           borderRadius: BorderRadius.circular(AppRadius.card),
           onTap: () {
             HapticFeedback.selectionClick();
-            Navigator.of(context).push(
-              MaterialPageRoute(builder: (_) => SaleReceiptScreen(saleId: s.id, primaryActionLabel: 'Close')),
-            );
+            Navigator.of(context)
+                .push(MaterialPageRoute(builder: (_) => SaleReceiptScreen(saleId: s.id, primaryActionLabel: 'Close')))
+                .then((_) => onClosed?.call());
           },
           child: Padding(
             padding: const EdgeInsets.all(Spacing.m),
@@ -153,8 +161,9 @@ class _SaleRow extends StatelessWidget {
                   children: [
                     Text('${s.saleNo}${s.buyerName != null ? ' — ${s.buyerName}' : ''}',
                         style: const TextStyle(fontWeight: FontWeight.w600), overflow: TextOverflow.ellipsis),
-                    Text(s.edited ? '${s.saleDate} · Edited' : s.saleDate,
-                        style: Theme.of(context).textTheme.bodySmall?.copyWith(color: colors.onSurfaceVariant)),
+                    if (showDate || s.edited)
+                      Text(showDate ? (s.edited ? '${s.saleDate} · Edited' : s.saleDate) : 'Edited',
+                          style: Theme.of(context).textTheme.bodySmall?.copyWith(color: colors.onSurfaceVariant)),
                   ],
                 ),
               ),

@@ -211,9 +211,13 @@ extension InvoiceApi on ApiClient {
     String? vendorGstin,
     int? folderId,
     bool unfiled = false,
+
+    /// The dates are the date on the bill (the server's default), not the day
+    /// it was uploaded: what the Day page and the dashboard's purchases use.
+    bool byBillDate = false,
   }) async {
     final res = await get('/invoices', query: {
-      ..._purchaseDateRange(startDate, endDate),
+      ...(byBillDate ? ApiClient.dateRange(startDate, endDate) : _purchaseDateRange(startDate, endDate)),
       if (vendorGstin != null && vendorGstin.isNotEmpty) 'vendor_gstin': vendorGstin,
       // Neither given = every bill, in any folder. `unfiled` is home.
       if (folderId != null) 'folder_id': '$folderId' else if (unfiled) 'unfiled': 'true',
