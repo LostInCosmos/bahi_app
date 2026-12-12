@@ -47,7 +47,7 @@ class _InvoiceDetailScreenState extends State<InvoiceDetailScreen> {
 
   /// How a rename landed, by line index, kept while this page is open: the name
   /// it had, and whether the new one joined one of our medicines.
-  final _renamed = <int, ({String was, bool linked, String? masterName})>{};
+  final _renamed = <int, ({String was, String result})>{};
 
   @override
   void initState() {
@@ -153,21 +153,7 @@ class _InvoiceDetailScreenState extends State<InvoiceDetailScreen> {
                   ),
                 if (r != null) ...[
                   const SizedBox(height: Spacing.xs),
-                  Container(
-                    key: ValueKey('line-chip-$n'),
-                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 3),
-                    decoration: BoxDecoration(
-                      color: r.linked ? const Color(0xFF0F3D2E) : const Color(0xFF3A2E0D),
-                      borderRadius: BorderRadius.circular(AppRadius.chip),
-                    ),
-                    child: Text(
-                      r.linked ? '✓ Matched to ${r.masterName ?? 'our medicine'}' : '● Saved as typed · sent for checking',
-                      style: TextStyle(
-                          fontSize: 12,
-                          fontWeight: FontWeight.w600,
-                          color: r.linked ? const Color(0xFF7EE2B8) : const Color(0xFFF2C76B)),
-                    ),
-                  ),
+                  _resultChip(context, n, r.result),
                 ],
               ],
             ),
@@ -181,6 +167,23 @@ class _InvoiceDetailScreenState extends State<InvoiceDetailScreen> {
             ),
         ]),
       ),
+    );
+  }
+
+  /// What became of the new name (DAS-224), as the web says it. It is the
+  /// line's state right after a rename, shown only on lines renamed here.
+  Widget _resultChip(BuildContext context, int n, String result) {
+    final colors = Theme.of(context).colorScheme;
+    final (text, bg, fg) = switch (result) {
+      'matched' => ('✓ Matched', const Color(0xFF0F3D2E), const Color(0xFF7EE2B8)),
+      'not_connected' => ('○ Not connected (add pack and MRP)', colors.surfaceContainerHighest, colors.onSurfaceVariant),
+      _ => ('● Sent to admin as a new medicine', const Color(0xFF3A2E0D), const Color(0xFFF2C76B)),
+    };
+    return Container(
+      key: ValueKey('line-chip-$n'),
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 3),
+      decoration: BoxDecoration(color: bg, borderRadius: BorderRadius.circular(AppRadius.chip)),
+      child: Text(text, style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: fg)),
     );
   }
 
@@ -211,7 +214,7 @@ class _InvoiceDetailScreenState extends State<InvoiceDetailScreen> {
         name: detail.lineItems[index].productName,
         onSave: (name) async {
           final was = detail.lineItems[index].productName;
-          final ({InvoiceDetail detail, bool linked, String? masterName}) next;
+          final ({InvoiceDetail detail, bool linked, String? masterName, String result}) next;
           try {
             next = await ApiClient.instance.renameInvoiceLine(widget.invoiceId, index, name);
           } on ApiException catch (e) {
@@ -228,7 +231,7 @@ class _InvoiceDetailScreenState extends State<InvoiceDetailScreen> {
           }
           setState(() {
             _detail = next.detail;
-            _renamed[index] = (was: was, linked: next.linked, masterName: next.masterName);
+            _renamed[index] = (was: was, result: next.result);
           });
         },
       ),

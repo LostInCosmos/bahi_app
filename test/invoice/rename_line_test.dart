@@ -137,7 +137,7 @@ void main() {
     expect(find.byKey(const ValueKey('line-was-0')), findsOneWidget);
     expect(find.text('UPRISE D3 60K SYP'), findsOneWidget,
         reason: 'the old name, struck through');
-    expect(find.text('✓ Matched to UPRISE-D3 60K SYRUP'), findsOneWidget);
+    expect(find.text('✓ Matched'), findsOneWidget);
   });
 
   testWidgets('a line the server marks rename_locked has no pencil and says Verified; the other keeps its pencil', (tester) async {
@@ -168,7 +168,60 @@ void main() {
       await tester.tap(find.byKey(const ValueKey('rename-save')));
       await _settle(tester);
     }, () => server.client);
-    expect(find.text('● Saved as typed · sent for checking'), findsOneWidget);
+    expect(find.text('● Sent to admin as a new medicine'), findsOneWidget);
+    expect(find.byKey(const ValueKey('line-edit-0')), findsOneWidget,
+        reason: 'a line sent to admin stays editable');
+  });
+
+  for (final c in [
+    (
+      'rename_result sent_to_admin on the answer',
+      {'rename_result': 'sent_to_admin'},
+      '● Sent to admin as a new medicine'
+    ),
+    (
+      'rename_result not_connected on the answer',
+      {'rename_result': 'not_connected'},
+      '○ Not connected (add pack and MRP)'
+    ),
+  ]) {
+    testWidgets('DAS-224: ${c.$1} sets the chip', (tester) async {
+      final server = _Server(patchBody: {..._bill(name: 'NEW NAME', linked: false), ...c.$2});
+      await _open(tester, server);
+      await tester.tap(find.byKey(const ValueKey('line-edit-0')));
+      await tester.pumpAndSettle();
+      await tester.enterText(find.byKey(const ValueKey('rename-name')), 'NEW NAME');
+      await tester.pump();
+      await http.runWithClient(() async {
+        await tester.tap(find.byKey(const ValueKey('rename-save')));
+        await _settle(tester);
+      }, () => server.client);
+      expect(find.text(c.$3), findsOneWidget);
+      expect(find.byKey(const ValueKey('line-edit-0')), findsOneWidget, reason: 'not locked');
+    });
+  }
+
+  testWidgets('DAS-224: the line carries rename_result when the answer top level does not',
+      (tester) async {
+    final body = _bill(name: 'X NAME', linked: false);
+    (body['line_items'] as List)[0]['rename_result'] = 'not_connected';
+    final server = _Server(patchBody: body);
+    await _open(tester, server);
+    await tester.tap(find.byKey(const ValueKey('line-edit-0')));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byKey(const ValueKey('rename-name')), 'X NAME');
+    await tester.pump();
+    await http.runWithClient(() async {
+      await tester.tap(find.byKey(const ValueKey('rename-save')));
+      await _settle(tester);
+    }, () => server.client);
+    expect(find.text('○ Not connected (add pack and MRP)'), findsOneWidget);
+  });
+
+  testWidgets('DAS-224: a bill opened later shows no chip, even for a not-connected line',
+      (tester) async {
+    await _open(tester, _Server());
+    expect(find.byKey(const ValueKey('line-chip-0')), findsNothing);
   });
 
   testWidgets('an empty name turns Save off; an unchanged name sends nothing',

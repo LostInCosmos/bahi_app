@@ -226,7 +226,7 @@ extension InvoiceApi on ApiClient {
   /// line saying whether it joined one of our medicines. 409 while our team is
   /// checking the bill (the server's own words), 422 for an empty or too long
   /// name. Only the name and its link change, never a quantity, rate or stock.
-  Future<({InvoiceDetail detail, bool linked, String? masterName})> renameInvoiceLine(
+  Future<({InvoiceDetail detail, bool linked, String? masterName, String result})> renameInvoiceLine(
       int invoiceId, int index, String productName) async {
     final body = ApiClient.jsonObject(
         await patchJson('/invoices/$invoiceId/lines/$index', {'product_name': productName}));
@@ -238,7 +238,19 @@ extension InvoiceApi on ApiClient {
       detail: InvoiceDetail.fromJson(body),
       linked: line is Map && line['linked_to_master'] == true,
       masterName: line is Map ? line['master_name'] as String? : null,
+      result: renameResultOf(body, line),
     );
+  }
+
+  /// DAS-224: how the new name landed: `matched`, `sent_to_admin` or
+  /// `not_connected`, from the PATCH answer's `rename_result` (the line's own
+  /// as a second source). A server that sends neither (before DAS-224) only
+  /// says linked or not: linked is matched, the rest was sent for checking.
+  static String renameResultOf(Map<String, dynamic> body, Object? line) {
+    for (final v in [body['rename_result'], if (line is Map) line['rename_result']]) {
+      if (v == 'matched' || v == 'sent_to_admin' || v == 'not_connected') return v as String;
+    }
+    return line is Map && line['linked_to_master'] == true ? 'matched' : 'sent_to_admin';
   }
 
   Future<InvoiceDetail> getInvoiceDetail(int invoiceId) async =>

@@ -25,7 +25,7 @@ void main() {
     await $(const ValueKey('rename-name')).enterText('NOT A REAL MEDICINE XYZ');
     await hideKeyboard($);
     await $(const ValueKey('rename-save')).tap();
-    await $(find.textContaining('Saved as typed')).waitUntilVisible(timeout: const Duration(seconds: 20));
+    await $(find.textContaining('Sent to admin as a new medicine')).waitUntilVisible(timeout: const Duration(seconds: 20));
     await $('DOLO 65O TAB').waitUntilVisible(); // the old name, struck through
     await steps.shot('saved-as-typed');
 
@@ -35,7 +35,7 @@ void main() {
     await $(const ValueKey('rename-name')).enterText('DOLO 650 TAB');
     await hideKeyboard($);
     await $(const ValueKey('rename-save')).tap();
-    await $(find.textContaining('Matched to DOLO 650 TAB')).waitUntilVisible(timeout: const Duration(seconds: 20));
+    await $(find.text('✓ Matched')).waitUntilVisible(timeout: const Duration(seconds: 20));
     await steps.shot('matched');
 
     // The line that just joined a master is locked now: no pencil on it, the
