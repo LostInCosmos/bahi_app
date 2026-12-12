@@ -9,7 +9,6 @@ import 'package:http/testing.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'package:gst_bill_app/core/api/api_client.dart';
-import 'package:gst_bill_app/core/api/api_exception.dart';
 import 'package:gst_bill_app/features/invoice/models/master_suggestion.dart';
 import 'package:gst_bill_app/features/invoice/widgets/rename_line_sheet.dart';
 import 'package:gst_bill_app/core/config/rename_line.dart';
