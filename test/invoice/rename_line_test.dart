@@ -370,7 +370,7 @@ void main() {
       expect(tester.widget<BusyFilledButton>(find.byKey(const ValueKey('rename-save'))).onPressed, isNotNull);
     });
 
-    testWidgets('a refusal (429) or an error: "Suggestions not available.", never "No match", typing goes on',
+    testWidgets('a refusal (429) or an error shows nothing at all, typing goes on',
         (tester) async {
       await sheet(tester, (_) async => throw ApiException(429, 'slow down'));
       await tester.enterText(find.byKey(const ValueKey('rename-name')), 'DOLO');
@@ -379,7 +379,7 @@ void main() {
       expect(find.byKey(const ValueKey('rename-suggestions')), findsNothing);
       expect(find.textContaining('No match'), findsNothing);
       expect(find.textContaining('slow down'), findsNothing);
-      expect(find.text('Suggestions not available.'), findsOneWidget);
+      expect(find.textContaining('Suggestions'), findsNothing);
       expect(tester.widget<BusyFilledButton>(find.byKey(const ValueKey('rename-save'))).onPressed, isNotNull);
     });
 

@@ -47,7 +47,6 @@ class _RenameLineSheetState extends State<RenameLineSheet> {
   var _asked = 0;
   List<MasterSuggestion> _suggestions = const [];
   bool _noMatch = false;
-  bool _suggestFailed = false;
 
   // The master the shop picked from the list; typing again drops it.
   MasterSuggestion? _picked;
@@ -56,7 +55,6 @@ class _RenameLineSheetState extends State<RenameLineSheet> {
     final q = text.trim();
     _timer?.cancel();
     _asked++;
-    _suggestFailed = false;
     if (q.length < 2) {
       _suggestions = const [];
       _noMatch = false;
@@ -73,7 +71,6 @@ class _RenameLineSheetState extends State<RenameLineSheet> {
           setState(() {
             _suggestions = const [];
             _noMatch = false;
-            _suggestFailed = true;
           });
         }
         return;
@@ -204,7 +201,6 @@ class _RenameLineSheetState extends State<RenameLineSheet> {
               }),
               onSubmitted: (_) => _save(),
               decoration: InputDecoration(
-                hintText: 'Start typing a name',
                 counterText: '',
                 errorText: _error,
                 errorMaxLines: 4,
@@ -223,19 +219,18 @@ class _RenameLineSheetState extends State<RenameLineSheet> {
                   ]),
                 ),
               ),
-            if (!_refused && _error == null && (_noMatch || _suggestFailed))
+            if (!_refused && _error == null && _noMatch)
               Padding(
                 padding: const EdgeInsets.only(top: Spacing.xs),
                 child: Container(
-                  key: ValueKey(_noMatch ? 'rename-no-match' : 'rename-suggest-failed'),
+                  key: const ValueKey('rename-no-match'),
                   width: double.infinity,
                   padding: const EdgeInsets.symmetric(horizontal: Spacing.m, vertical: Spacing.s),
                   decoration: BoxDecoration(
                     color: Theme.of(context).colorScheme.surfaceContainerLowest,
                     borderRadius: BorderRadius.circular(AppRadius.chip),
                   ),
-                  child: Text(
-                      _noMatch ? 'No match. You can still save it as typed.' : 'Suggestions not available.',
+                  child: Text('No match. You can still save it as typed.',
                       style: Theme.of(context).textTheme.bodyMedium),
                 ),
               ),
