@@ -1,8 +1,11 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 
 import '../../../app/theme/app_theme.dart';
 import '../../../core/api/api_client.dart';
 import '../../../core/widgets/busy_button.dart';
+import '../data/invoice_api.dart';
 
 /// DAS-223 (the web's RenameLineSheet): the sheet a shop uses to correct one
 /// medicine's name on a saved bill. Only the name changes. It stays open with
@@ -14,7 +17,11 @@ class RenameLineSheet extends StatefulWidget {
   /// Saves the trimmed name; throws what the server refused with.
   final Future<void> Function(String name) onSave;
 
-  const RenameLineSheet({super.key, required this.name, required this.onSave});
+  /// Master names for what is typed (DAS-224). Defaults to the server's
+  /// GET /catalog/suggest; a test passes its own.
+  final Future<List<String>> Function(String q)? suggest;
+
+  const RenameLineSheet({super.key, required this.name, required this.onSave, this.suggest});
 
   @override
   State<RenameLineSheet> createState() => _RenameLineSheetState();
@@ -26,8 +33,55 @@ class _RenameLineSheetState extends State<RenameLineSheet> {
   bool _refused = false;
   String? _error;
 
+  // The name the line had is shown red until the shop types in the field.
+  bool _typed = false;
+
+  // Master names for what is typed: asked 250 ms after the last keystroke, an
+  // older answer never replaces a newer one, and a refusal or an error shows
+  // nothing (the field is free text either way).
+  static const _wait = Duration(milliseconds: 250);
+  Timer? _timer;
+  var _asked = 0;
+  List<String> _suggestions = const [];
+  bool _noMatch = false;
+
+  void _typedIn(String text) {
+    final q = text.trim();
+    _timer?.cancel();
+    _asked++;
+    if (q.length < 2) {
+      _suggestions = const [];
+      _noMatch = false;
+      return;
+    }
+    final mine = _asked;
+    _timer = Timer(_wait, () async {
+      List<String> names;
+      try {
+        names = await (widget.suggest ?? ApiClient.instance.suggestMedicineNames)(q);
+      } catch (_) {
+        names = const [];
+        if (mounted && mine == _asked) {
+          setState(() {
+            _suggestions = const [];
+            _noMatch = false;
+          });
+        }
+        return;
+      }
+      if (!mounted || mine != _asked) {
+        return;
+      }
+      setState(() {
+        _suggestions = names;
+        _noMatch = names.isEmpty;
+      });
+    });
+  }
+
   @override
   void dispose() {
+    _timer?.cancel();
     _controller.dispose();
     super.dispose();
   }
@@ -93,19 +147,52 @@ class _RenameLineSheetState extends State<RenameLineSheet> {
               maxLength: 200,
               enabled: !_busy,
               textCapitalization: TextCapitalization.characters,
-              onChanged: (_) =>
-                  setState(() => _error = _refused ? _error : null),
+              style: _typed ? null : TextStyle(color: Theme.of(context).colorScheme.error),
+              onChanged: (text) => setState(() {
+                _typed = true;
+                _error = _refused ? _error : null;
+                _typedIn(text);
+              }),
               onSubmitted: (_) => _save(),
               decoration: InputDecoration(
                 counterText: '',
                 errorText: _error,
                 errorMaxLines: 4,
-                helperMaxLines: 4,
-                helperText:
-                    'Only the name changes. Quantity, rate and stock stay as they are. '
-                    'If it matches a medicine in our list, it is joined to it.',
               ),
             ),
+            if (!_refused && _suggestions.isNotEmpty)
+              Padding(
+                padding: const EdgeInsets.only(top: Spacing.xs),
+                child: Material(
+                key: const ValueKey('rename-suggestions'),
+                color: Theme.of(context).colorScheme.surfaceContainerLowest,
+                borderRadius: BorderRadius.circular(AppRadius.chip),
+                clipBehavior: Clip.antiAlias,
+                child: Column(children: [
+                  for (var i = 0; i < _suggestions.length; i++)
+                    ListTile(
+                      key: ValueKey('rename-suggestion-$i'),
+                      dense: true,
+                      title: Text(_suggestions[i]),
+                      onTap: () => setState(() {
+                        _controller.value = TextEditingValue(
+                            text: _suggestions[i],
+                            selection: TextSelection.collapsed(offset: _suggestions[i].length));
+                        _typed = true;
+                        _suggestions = const [];
+                        _noMatch = false;
+                        _asked++;
+                      }),
+                    ),
+                ]),
+              )),
+            if (!_refused && _noMatch && _error == null)
+              Padding(
+                padding: const EdgeInsets.only(top: Spacing.xs, left: Spacing.s),
+                child: Text('No match. You can still save it as typed.',
+                    key: const ValueKey('rename-no-match'),
+                    style: Theme.of(context).textTheme.bodySmall),
+              ),
             const SizedBox(height: Spacing.m),
             Row(mainAxisAlignment: MainAxisAlignment.end, children: [
               if (!_refused)

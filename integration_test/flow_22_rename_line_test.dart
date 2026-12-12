@@ -25,17 +25,23 @@ void main() {
     await $(const ValueKey('rename-name')).enterText('NOT A REAL MEDICINE XYZ');
     await hideKeyboard($);
     await $(const ValueKey('rename-save')).tap();
-    await $(find.textContaining('Sent to admin as a new medicine')).waitUntilVisible(timeout: const Duration(seconds: 20));
-    await $('DOLO 65O TAB').waitUntilVisible(); // the old name, struck through
+    // Sent to admin as a new medicine: no chip, the pencil stays.
+    await $('DOLO 65O TAB').waitUntilVisible(timeout: const Duration(seconds: 20)); // the old name, struck through
+    expect($(const ValueKey('line-chip-0')).exists, isFalse, reason: 'no chip for a name sent to admin');
+    expect($(const ValueKey('line-edit-0')).exists, isTrue, reason: 'it stays editable');
     await steps.shot('saved-as-typed');
 
     // The name of a master joins it.
     await $(const ValueKey('line-edit-0')).tap();
     await $('Medicine name').waitUntilVisible();
-    await $(const ValueKey('rename-name')).enterText('DOLO 650 TAB');
+    // Typing two letters or more offers the master names; tapping one fills the field.
+    await $(const ValueKey('rename-name')).enterText('DOLO 65');
+    await $(const ValueKey('rename-suggestion-0')).waitUntilVisible(timeout: const Duration(seconds: 20));
+    await steps.shot('suggestions');
+    await $(const ValueKey('rename-suggestion-0')).tap();
     await hideKeyboard($);
     await $(const ValueKey('rename-save')).tap();
-    await $(find.text('✓ Matched')).waitUntilVisible(timeout: const Duration(seconds: 20));
+    await $(find.text('✓ Matched to DOLO 650 TAB')).waitUntilVisible(timeout: const Duration(seconds: 20));
     await steps.shot('matched');
 
     // The line that just joined a master is locked now: no pencil on it, the

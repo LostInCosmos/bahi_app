@@ -242,6 +242,16 @@ extension InvoiceApi on ApiClient {
     );
   }
 
+  /// DAS-224: master medicine names that start like [q] (GET
+  /// /catalog/suggest, names only, at most 8; the server wants two letters).
+  /// Throws what the server refused with (a 429 when asked too fast): the
+  /// caller shows nothing then.
+  Future<List<String>> suggestMedicineNames(String q) async {
+    final body = ApiClient.jsonObject(await get('/catalog/suggest', query: {'q': q}));
+    final items = body['items'];
+    return items is List ? [for (final i in items) if (i is String) i] : const [];
+  }
+
   /// DAS-224: how the new name landed: `matched`, `sent_to_admin` or
   /// `not_connected`, from the PATCH answer's `rename_result` (the line's own
   /// as a second source). A server that sends neither (before DAS-224) only

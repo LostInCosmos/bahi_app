@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 
 import 'package:flutter/material.dart';
@@ -8,6 +9,8 @@ import 'package:http/testing.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'package:gst_bill_app/core/api/api_client.dart';
+import 'package:gst_bill_app/core/api/api_exception.dart';
+import 'package:gst_bill_app/features/invoice/widgets/rename_line_sheet.dart';
 import 'package:gst_bill_app/core/config/rename_line.dart';
 import 'package:gst_bill_app/core/widgets/busy_button.dart';
 import 'package:gst_bill_app/features/invoice/presentation/invoice_detail_screen.dart';
@@ -121,7 +124,7 @@ void main() {
     await tester.tap(find.byKey(const ValueKey('line-edit-0')));
     await tester.pumpAndSettle();
     expect(find.text('Medicine name'), findsOneWidget);
-    expect(find.textContaining('Only the name changes'), findsOneWidget);
+    expect(find.textContaining('Only the name changes'), findsNothing, reason: 'no help text');
     await tester.enterText(
         find.byKey(const ValueKey('rename-name')), '  UPRISE D3 60K SYRUP ');
     await tester.pump();
@@ -137,7 +140,7 @@ void main() {
     expect(find.byKey(const ValueKey('line-was-0')), findsOneWidget);
     expect(find.text('UPRISE D3 60K SYP'), findsOneWidget,
         reason: 'the old name, struck through');
-    expect(find.text('✓ Matched'), findsOneWidget);
+    expect(find.text('✓ Matched to UPRISE-D3 60K SYRUP'), findsOneWidget);
   });
 
   testWidgets('a line the server marks rename_locked has no pencil and says Verified; the other keeps its pencil', (tester) async {
@@ -168,17 +171,14 @@ void main() {
       await tester.tap(find.byKey(const ValueKey('rename-save')));
       await _settle(tester);
     }, () => server.client);
-    expect(find.text('● Sent to admin as a new medicine'), findsOneWidget);
+    expect(find.byKey(const ValueKey('line-chip-0')), findsNothing,
+        reason: 'sent to admin: no chip');
+    expect(find.textContaining('Sent to admin'), findsNothing);
     expect(find.byKey(const ValueKey('line-edit-0')), findsOneWidget,
         reason: 'a line sent to admin stays editable');
   });
 
   for (final c in [
-    (
-      'rename_result sent_to_admin on the answer',
-      {'rename_result': 'sent_to_admin'},
-      '● Sent to admin as a new medicine'
-    ),
     (
       'rename_result not_connected on the answer',
       {'rename_result': 'not_connected'},
@@ -275,5 +275,99 @@ void main() {
     await _settle(tester);
     expect(find.text("🔒 Verified · name can't be changed"), findsOneWidget);
     expect(find.byKey(const ValueKey('line-edit-0')), findsNothing);
+  });
+
+  group('DAS-224 sheet', () {
+    Future<void> sheet(WidgetTester tester, Future<List<String>> Function(String) suggest,
+        {String name = 'DOLO 65O TAB'}) async {
+      await tester.pumpWidget(MaterialApp(
+          home: Scaffold(
+              body: RenameLineSheet(name: name, onSave: (_) async {}, suggest: suggest))));
+      await tester.pump();
+    }
+
+    Color? fieldColor(WidgetTester tester) =>
+        tester.widget<TextField>(find.byKey(const ValueKey('rename-name'))).style?.color;
+
+    testWidgets('the current name is red until the shop types; no help text', (tester) async {
+      await sheet(tester, (_) async => []);
+      expect(fieldColor(tester), isNotNull, reason: 'red prefill');
+      expect(find.textContaining('Only the name changes'), findsNothing);
+      await tester.enterText(find.byKey(const ValueKey('rename-name')), 'DOLO 6');
+      await tester.pump();
+      expect(fieldColor(tester), isNull, reason: 'normal once typed in');
+    });
+
+    testWidgets('names come 250 ms after the last keystroke, one request for a burst, and a tap fills the field',
+        (tester) async {
+      final asked = <String>[];
+      await sheet(tester, (q) async {
+        asked.add(q);
+        return ['DOLO 650 TAB', 'DOLO 500 TAB'];
+      });
+      final f = find.byKey(const ValueKey('rename-name'));
+      await tester.enterText(f, 'do');
+      await tester.pump(const Duration(milliseconds: 100));
+      await tester.enterText(f, 'dol');
+      await tester.pump(const Duration(milliseconds: 200));
+      expect(asked, isEmpty, reason: 'still waiting');
+      await tester.pump(const Duration(milliseconds: 100));
+      await tester.pump();
+      expect(asked, ['dol']);
+      expect(find.byKey(const ValueKey('rename-suggestion-0')), findsOneWidget);
+      await tester.tap(find.byKey(const ValueKey('rename-suggestion-0')));
+      await tester.pump();
+      expect(tester.widget<TextField>(f).controller!.text, 'DOLO 650 TAB');
+      expect(find.byKey(const ValueKey('rename-suggestions')), findsNothing);
+    });
+
+    testWidgets('one letter asks nothing', (tester) async {
+      final asked = <String>[];
+      await sheet(tester, (q) async {
+        asked.add(q);
+        return [];
+      });
+      await tester.enterText(find.byKey(const ValueKey('rename-name')), 'd');
+      await tester.pump(const Duration(milliseconds: 400));
+      expect(asked, isEmpty);
+    });
+
+    testWidgets('no names: the one-line "No match" and the field stays free text', (tester) async {
+      await sheet(tester, (_) async => []);
+      await tester.enterText(find.byKey(const ValueKey('rename-name')), 'ORS SACHET 21 GM');
+      await tester.pump(const Duration(milliseconds: 300));
+      await tester.pump();
+      expect(find.text('No match. You can still save it as typed.'), findsOneWidget);
+      expect(tester.widget<BusyFilledButton>(find.byKey(const ValueKey('rename-save'))).onPressed, isNotNull);
+    });
+
+    testWidgets('a refusal (429) or an error shows nothing, not even "No match"', (tester) async {
+      await sheet(tester, (_) async => throw ApiException(429, 'slow down'));
+      await tester.enterText(find.byKey(const ValueKey('rename-name')), 'DOLO');
+      await tester.pump(const Duration(milliseconds: 300));
+      await tester.pump();
+      expect(find.byKey(const ValueKey('rename-suggestions')), findsNothing);
+      expect(find.textContaining('No match'), findsNothing);
+      expect(find.textContaining('slow down'), findsNothing);
+    });
+
+    testWidgets('an older answer never replaces a newer one', (tester) async {
+      final slow = Completer<List<String>>();
+      var n = 0;
+      await sheet(tester, (q) {
+        n++;
+        return n == 1 ? slow.future : Future.value(['DOLO 650 TAB']);
+      });
+      final f = find.byKey(const ValueKey('rename-name'));
+      await tester.enterText(f, 'do');
+      await tester.pump(const Duration(milliseconds: 300));
+      await tester.enterText(f, 'dolo');
+      await tester.pump(const Duration(milliseconds: 300));
+      await tester.pump();
+      slow.complete(['OLD ANSWER']);
+      await tester.pump();
+      expect(find.text('OLD ANSWER'), findsNothing);
+      expect(find.text('DOLO 650 TAB'), findsOneWidget);
+    });
   });
 }
