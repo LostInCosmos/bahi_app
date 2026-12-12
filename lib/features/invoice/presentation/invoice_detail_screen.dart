@@ -1,9 +1,11 @@
+import 'dart:async';
 import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
 
 import '../../../app/theme/app_theme.dart';
 import '../../../core/api/api_client.dart';
+import '../../../core/config/rename_line.dart';
 import '../../../core/utils/format.dart';
 import '../../../core/utils/snack.dart';
 import '../../../core/widgets/busy_button.dart';
@@ -11,6 +13,23 @@ import '../../../core/widgets/confirm_dialog.dart';
 import '../../../core/widgets/inline_message.dart';
 import '../data/invoice_api.dart';
 import '../models/invoice.dart';
+import '../widgets/rename_line_sheet.dart';
+
+/// What a line's discount saves, as "Discount ₹7.64 (5%)": both figures, the
+/// missing one worked out here from the line's amount (qty × rate, the base the
+/// server takes a discount from). Only what is known is shown when there is no
+/// amount to work from. Null when the line has no discount. Same wording as the web app.
+String? lineDiscountText(LineItem item) {
+  final gross = item.qty != null && item.rate != null ? item.qty! * item.rate! : null;
+  double? pct = (item.discountPct ?? 0) > 0 ? item.discountPct : null;
+  double? amt = (item.discountAmount ?? 0) > 0 ? item.discountAmount : null;
+  if (pct == null && amt != null && gross != null && gross > 0) pct = amt / gross * 100;
+  if (amt == null && pct != null && gross != null && gross > 0) amt = gross * pct / 100;
+  if (pct != null && amt != null) return 'Discount ₹${wholeOrFixed2(amt)} (${percent(pct)})';
+  if (amt != null) return 'Discount ₹${wholeOrFixed2(amt)}';
+  if (pct != null) return 'Discount ${percent(pct)}';
+  return null;
+}
 
 class InvoiceDetailScreen extends StatefulWidget {
   final int invoiceId;
@@ -25,6 +44,10 @@ class _InvoiceDetailScreenState extends State<InvoiceDetailScreen> {
   final List<Uint8List> _photoPages = [];
   String? _error;
   bool _deleting = false;
+
+  /// How a rename landed, by line index, kept while this page is open: the name
+  /// it had, and whether the new one joined one of our medicines.
+  final _renamed = <int, ({String was, bool linked, String? masterName})>{};
 
   @override
   void initState() {
@@ -81,6 +104,135 @@ class _InvoiceDetailScreenState extends State<InvoiceDetailScreen> {
       setState(() => _deleting = false);
       context.say('Delete failed: $e');
     }
+  }
+
+  Widget _line(BuildContext context, LineItem item, int n) {
+    final colors = Theme.of(context).colorScheme;
+    final r = _renamed[n];
+    final locked = n < (_detail?.lineRenameLocked.length ?? 0) && _detail!.lineRenameLocked[n];
+    final small = Theme.of(context).textTheme.bodySmall;
+    return Card(
+      margin: const EdgeInsets.only(bottom: Spacing.s),
+      child: Padding(
+        padding: const EdgeInsets.all(Spacing.m),
+        child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(item.productName, style: const TextStyle(fontWeight: FontWeight.bold)),
+                if (r != null && r.was != item.productName)
+                  Text(r.was,
+                      key: ValueKey('line-was-$n'),
+                      style: small?.copyWith(decoration: TextDecoration.lineThrough, color: colors.onSurfaceVariant)),
+                const SizedBox(height: Spacing.xs),
+                Text(
+                  'Qty ${wholeOrFixed2(item.qty ?? 0)} × ₹${wholeOrFixed2(item.rate ?? 0)}'
+                  '${item.hsnCode != null ? ' • HSN ${item.hsnCode}' : ''}'
+                  ' • GST ${percent(item.gstPct ?? 0)}',
+                  style: small,
+                ),
+                if (lineDiscountText(item) != null)
+                  Text(
+                    lineDiscountText(item)!,
+                    style: small?.copyWith(color: colors.primary, fontWeight: FontWeight.w600),
+                  ),
+                // A medicine linked to a master or already verified is not renamed
+                // (the server says so per line): no pencil, a lock chip instead.
+                if (kRenameLineEnabled && locked && r == null)
+                  Padding(
+                    padding: const EdgeInsets.only(top: Spacing.xs),
+                    child: Container(
+                      key: ValueKey('line-verified-$n'),
+                      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 3),
+                      decoration: BoxDecoration(
+                          color: colors.surfaceContainerHighest, borderRadius: BorderRadius.circular(AppRadius.chip)),
+                      child: Text("🔒 Verified · name can't be changed",
+                          style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: colors.onSurfaceVariant)),
+                    ),
+                  ),
+                if (r != null) ...[
+                  const SizedBox(height: Spacing.xs),
+                  Container(
+                    key: ValueKey('line-chip-$n'),
+                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 3),
+                    decoration: BoxDecoration(
+                      color: r.linked ? const Color(0xFF0F3D2E) : const Color(0xFF3A2E0D),
+                      borderRadius: BorderRadius.circular(AppRadius.chip),
+                    ),
+                    child: Text(
+                      r.linked ? '✓ Matched to ${r.masterName ?? 'our medicine'}' : '● Saved as typed · sent for checking',
+                      style: TextStyle(
+                          fontSize: 12,
+                          fontWeight: FontWeight.w600,
+                          color: r.linked ? const Color(0xFF7EE2B8) : const Color(0xFFF2C76B)),
+                    ),
+                  ),
+                ],
+              ],
+            ),
+          ),
+          if (kRenameLineEnabled && !locked)
+            IconButton(
+              key: ValueKey('line-edit-$n'),
+              tooltip: 'Edit medicine name: ${item.productName}',
+              onPressed: () => _rename(n),
+              icon: const Icon(Icons.edit_outlined, size: 20),
+            ),
+        ]),
+      ),
+    );
+  }
+
+  /// The bill again, quietly (the photos stay as they are).
+  Future<void> _refresh() async {
+    try {
+      final detail = await ApiClient.instance.getInvoiceDetail(widget.invoiceId);
+      if (mounted) {
+        setState(() => _detail = detail);
+      }
+    } catch (_) {
+      // The sheet's refusal already told the shopkeeper; nothing more to say.
+    }
+  }
+
+  /// The sheet for line [index]. The server answers the whole bill: show it,
+  /// and remember how the new name landed so the line can say so.
+  Future<void> _rename(int index) async {
+    final detail = _detail;
+    if (detail == null) {
+      return;
+    }
+    await showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      showDragHandle: true,
+      builder: (_) => RenameLineSheet(
+        name: detail.lineItems[index].productName,
+        onSave: (name) async {
+          final was = detail.lineItems[index].productName;
+          final ({InvoiceDetail detail, bool linked, String? masterName}) next;
+          try {
+            next = await ApiClient.instance.renameInvoiceLine(widget.invoiceId, index, name);
+          } on ApiException catch (e) {
+            // Refused (under review, or the medicine got verified meanwhile):
+            // the sheet shows the server's words; the bill is read again so
+            // the line shows what is true now, locked or not.
+            if (e.statusCode == 409) {
+              unawaited(_refresh());
+            }
+            rethrow;
+          }
+          if (!mounted) {
+            return;
+          }
+          setState(() {
+            _detail = next.detail;
+            _renamed[index] = (was: was, linked: next.linked, masterName: next.masterName);
+          });
+        },
+      ),
+    );
   }
 
   @override
@@ -140,26 +292,7 @@ class _InvoiceDetailScreenState extends State<InvoiceDetailScreen> {
                       ],
                       const SizedBox(height: Spacing.l),
                       const SectionTitle('Line items'),
-                      for (final item in detail.lineItems)
-                        Card(
-                          margin: const EdgeInsets.only(bottom: Spacing.s),
-                          child: Padding(
-                            padding: const EdgeInsets.all(Spacing.m),
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Text(item.productName, style: const TextStyle(fontWeight: FontWeight.bold)),
-                                const SizedBox(height: Spacing.xs),
-                                Text(
-                                  'Qty ${wholeOrFixed2(item.qty ?? 0)} × ₹${wholeOrFixed2(item.rate ?? 0)}'
-                                  '${item.hsnCode != null ? ' • HSN ${item.hsnCode}' : ''}'
-                                  ' • GST ${percent(item.gstPct ?? 0)}',
-                                  style: Theme.of(context).textTheme.bodySmall,
-                                ),
-                              ],
-                            ),
-                          ),
-                        ),
+                      for (var n = 0; n < detail.lineItems.length; n++) _line(context, detail.lineItems[n], n),
                       const SizedBox(height: Spacing.l),
                       const SectionTitle('Totals'),
                       KeyValueRow('Subtotal', '₹${wholeOrFixed2(detail.subtotal)}'),

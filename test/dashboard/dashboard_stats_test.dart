@@ -93,6 +93,44 @@ void main() {
     });
   });
 
+  group("stockWatch with the server's DAS-199 figures (the web's test, same inputs)", () {
+    ProductSummary q(String name, double qty,
+            {String? expiryDate, double? netRate, double? eq = 0, String? since, double? value, double? ev = 0}) =>
+        ProductSummary(
+            id: ++_id,
+            name: name,
+            quantityOnHand: qty,
+            expiryDate: expiryDate,
+            netRate: netRate,
+            expiredQuantity: eq,
+            expiredSince: since,
+            stockValue: value,
+            expiredValue: ev);
+    test('counts a product with expired stock even when its soonest live batch hides it', () {
+      final w = stockWatch([
+        q('AllGone', 40, eq: 40, since: '2026-10-01', value: 600, ev: 600),
+        q('Mixed', 12.5, expiryDate: '2028-12-31', netRate: 70, eq: 8, since: '2026-10-01', value: 795, ev: 480),
+        q('Fine', 100, expiryDate: '2028-12-31', netRate: 15, value: 1500),
+      ], today);
+      expect(w.expired, 2);
+      expect([for (final a in w.attention.where((a) => a.why == AttentionWhy.expired)) '${a.product.name}:${a.days}'],
+          ['AllGone:-44', 'Mixed:-44']);
+      expect(w.stockValue, 600 + 795 + 1500);
+      expect(w.expiredValue, 1080);
+      expect(w.stockValueExact, isTrue);
+    });
+    test("sums the server's value even for a product with no live batch rate", () {
+      expect(stockWatch([q('AllGone', 5, eq: 5, since: '2026-11-01', value: 50, ev: 50)], today).stockValue, 50);
+    });
+    test('falls back to the old estimate when the API sends none of the new fields', () {
+      final w = stockWatch([q('A', 10, expiryDate: '2027-11-01', netRate: 2, eq: null, ev: null)], today);
+      expect(w.stockValue, 20);
+      expect(w.stockValueExact, isFalse);
+      expect(w.expiredValue, isNull);
+      expect(w.expired, 0);
+    });
+  });
+
   test('daysToExpiry counts whole days from today', () {
     expect(daysToExpiry(_p('A', 1, '2026-11-15'), today), 1);
     expect(daysToExpiry(_p('A', 1), today), isNull);

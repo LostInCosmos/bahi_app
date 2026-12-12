@@ -575,6 +575,13 @@ class InvoiceSummary {
       );
 }
 
+/// Per line, whether the server says its medicine cannot be renamed
+/// (`rename_locked`, DAS-223: linked to a master or already verified). Read
+/// here, not on [LineItem], which is what a save sends. A server that does not
+/// say, or a line that does not, is not locked.
+List<bool> _renameLocked(Object? lines) =>
+    lines is List ? [for (final l in lines) l is Map && l['rename_locked'] == true] : const [];
+
 /// Full detail for one saved invoice — GET /invoices/{id}.
 class InvoiceDetail {
   final int id;
@@ -613,6 +620,9 @@ class InvoiceDetail {
   /// counter per invoice. See ExtractionMeta.imageRev.
   final int imageRev;
 
+  /// DAS-223: [lineItems] by index, true where the medicine cannot be renamed.
+  final List<bool> lineRenameLocked;
+
   /// Our team still has to look at this bill (see [UploadSummary.isUnderReview]).
   bool get isUnderReview => reviewState != null && reviewState != 'none' && reviewState != 'done';
 
@@ -643,7 +653,9 @@ class InvoiceDetail {
     required this.lineItems,
     this.reviewState,
     this.imageRev = 0,
-  }) : extraSourceImagePaths = extraSourceImagePaths ?? [];
+    List<bool>? lineRenameLocked,
+  })  : extraSourceImagePaths = extraSourceImagePaths ?? [],
+        lineRenameLocked = lineRenameLocked ?? const [];
 
   factory InvoiceDetail.fromJson(Map<String, dynamic> json) => InvoiceDetail(
         id: json.intReq('id'),
@@ -672,6 +684,7 @@ class InvoiceDetail {
         lineItems: json.listOf('line_items', LineItem.fromJson),
         reviewState: json.str('review_state'),
         imageRev: json.intOr('image_rev'),
+        lineRenameLocked: _renameLocked(json['line_items']),
       );
 }
 

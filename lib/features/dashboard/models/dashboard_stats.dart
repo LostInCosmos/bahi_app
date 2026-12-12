@@ -141,6 +141,12 @@ class StockWatch {
   final double? stockValue;
   final int valuedProducts;
 
+  /// True when [stockValue] is the server's per-batch figure (DAS-199).
+  final bool stockValueExact;
+
+  /// The expired share of [stockValue]; null unless it is exact.
+  final double? expiredValue;
+
   /// Expired first, then expiring within a month (soonest first), then
   /// running low (fewest first), then out of stock (by name).
   final List<AttentionRow> attention;
@@ -154,6 +160,8 @@ class StockWatch {
     required this.products,
     required this.stockValue,
     required this.valuedProducts,
+    this.stockValueExact = false,
+    this.expiredValue,
     required this.attention,
   });
 }
@@ -170,21 +178,32 @@ int _soonest(AttentionRow a, AttentionRow b) =>
 StockWatch stockWatch(List<ProductSummary> products, DateTime today) {
   final soon = {for (final p in expiringWithinAMonth(products, today)) p.id};
   final expired = <AttentionRow>[], expiring = <AttentionRow>[];
-  var later = 0, valued = 0;
-  var stockValue = 0.0;
+  var later = 0, valued = 0, serverValued = 0;
+  var stockValue = 0.0, serverValue = 0.0, expiredValue = 0.0;
   for (final p in products) {
     final days = daysToExpiry(p, today);
-    if (days != null && p.quantityOnHand > 0) {
-      if (days < 0) {
-        expired.add(AttentionRow(p, AttentionWhy.expired, days));
-      } else if (soon.contains(p.id)) {
+    if (p.expiredQuantity != null) {
+      // expiryDate is the soonest LIVE batch, so only this field shows expired stock.
+      if (p.expiredQuantity! > 0) {
+        expired.add(AttentionRow(p, AttentionWhy.expired, daysToExpiry(ProductSummary(id: 0, name: '', quantityOnHand: 0, expiryDate: p.expiredSince), today) ?? -1));
+      }
+    } else if (days != null && days < 0 && p.quantityOnHand > 0) {
+      expired.add(AttentionRow(p, AttentionWhy.expired, days));
+    }
+    if (p.stockValue != null) {
+      serverValue += p.stockValue!;
+      serverValued += 1;
+      expiredValue += p.expiredValue ?? 0;
+    }
+    if (days != null && p.quantityOnHand > 0 && days >= 0) {
+      if (soon.contains(p.id)) {
         expiring.add(AttentionRow(p, AttentionWhy.expiring, days));
       } else if (days <= kExpiringLaterDays) {
         later += 1;
       }
     }
     final rate = p.netRate;
-    if (rate != null && p.quantityOnHand > 0) {
+    if (p.stockValue == null && rate != null && p.quantityOnHand > 0) {
       stockValue += p.quantityOnHand * rate;
       valued += 1;
     }
@@ -200,8 +219,12 @@ StockWatch stockWatch(List<ProductSummary> products, DateTime today) {
     lowStock: low.length,
     outOfStock: out.length,
     products: products.length,
-    stockValue: valued > 0 ? stockValue : null,
-    valuedProducts: valued,
+    // The server's per-batch figure when it sends one; else the old estimate
+    // (one rate for the whole product), which the tile calls approximate.
+    stockValue: serverValued > 0 ? serverValue : (valued > 0 ? stockValue : null),
+    valuedProducts: serverValued > 0 ? serverValued : valued,
+    stockValueExact: serverValued > 0,
+    expiredValue: serverValued > 0 ? expiredValue : null,
     attention: [...expired, ...expiring, ...low, ...out],
   );
 }

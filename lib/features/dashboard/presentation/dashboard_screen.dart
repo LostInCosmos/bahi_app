@@ -367,7 +367,11 @@ class _Tiles extends StatelessWidget {
         value: watch.stockValue == null ? '—' : rupeesWhole(watch.stockValue!),
         sub: watch.stockValue == null
             ? 'Add a purchase bill to see it'
-            : 'Approx., ${plural(watch.valuedProducts, 'medicine')} with a purchase rate',
+            : !watch.stockValueExact
+                ? 'Approx., ${plural(watch.valuedProducts, 'medicine')} with a purchase rate'
+                : (watch.expiredValue ?? 0) > 0
+                    ? 'of which ${rupeesWhole(watch.expiredValue!)} expired'
+                    : '${plural(watch.valuedProducts, 'medicine')} · none expired',
         onTap: () => onInventory(),
       ),
     ];
@@ -469,7 +473,7 @@ class _Attention extends StatelessWidget {
           AttentionWhy.out => colors.outline,
         };
     String line(AttentionRow a) => switch (a.why) {
-          AttentionWhy.expired => 'Expired ${plural(-a.days!, 'day')} ago · ${_packs(a.product.quantityOnHand)}',
+          AttentionWhy.expired => 'Expired ${plural(-a.days!, 'day')} ago · ${_packs(a.product.expiredQuantity ?? a.product.quantityOnHand)}',
           AttentionWhy.expiring => '${_expiryText(a.days!)} · ${_packs(a.product.quantityOnHand)}',
           AttentionWhy.low => 'Only ${_packs(a.product.quantityOnHand)} left',
           AttentionWhy.out => 'Out of stock',
