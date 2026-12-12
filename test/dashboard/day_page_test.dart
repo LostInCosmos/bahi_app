@@ -239,7 +239,8 @@ void main() {
     kDayProfitShown = true;
     addTearDown(() => kDayProfitShown = false);
     await _open(tester, _Server(profit: 321.5));
-    expect(find.text('Profit'), findsOneWidget);
+    // The tile is the web's (DAS-222 profit): the margin at MRP, opening the list.
+    expect(find.text('Profit · margin at MRP, before discounts'), findsOneWidget);
     expect(find.text('₹322'), findsOneWidget);
   });
 

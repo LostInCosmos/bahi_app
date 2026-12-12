@@ -26,6 +26,17 @@ void main() {
     await $(find.textContaining(' · average')).waitUntilVisible(timeout: const Duration(seconds: 20));
     await steps.shot('day-today');
 
+    // The profit tile (the server always sends a figure): tap it for the day's medicines.
+    await $(const ValueKey('day-profit-tile')).waitUntilVisible(timeout: const Duration(seconds: 20));
+    await steps.shot('day-profit-tile');
+    await $(const ValueKey('day-profit-tile')).tap();
+    await $('Profit · Today').waitUntilVisible(timeout: const Duration(seconds: 20));
+    await $(const ValueKey('profit-row-0')).waitUntilVisible(timeout: const Duration(seconds: 20));
+    await $(find.textContaining('Page 1 of 1')).waitUntilVisible();
+    await steps.shot('day-profit-list');
+    await $(find.byTooltip('Back')).tap();
+    await $(const ValueKey('day-sales-total')).waitUntilVisible(timeout: const Duration(seconds: 20));
+
     await $(const ValueKey('day-tab-purchases')).tap();
     await steps.shot('day-purchases-tab');
     await $(const ValueKey('day-tab-sales')).tap();

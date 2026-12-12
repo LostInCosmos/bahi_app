@@ -74,6 +74,9 @@ class DaySummary {
   final double cash;
   final double online;
   final double? profit;
+
+  /// Sold lines with no purchase rate or MRP: left out of [profit].
+  final int profitMissing;
   final bool fromServer;
 
   const DaySummary({
@@ -86,6 +89,7 @@ class DaySummary {
     this.cash = 0,
     this.online = 0,
     this.profit,
+    this.profitMissing = 0,
     this.fromServer = false,
   });
 
@@ -121,14 +125,16 @@ class DaySummary {
       // Held back until the user signs off the profit tile (web mockup
       // Dastavez-profit-mockup): the server already sends it.
       profit: kDayProfitShown ? t.dbl('profit') : null,
+      profitMissing: kDayProfitShown ? t.intOr('profit_lines_missing') : 0,
       fromServer: true,
     );
   }
 }
 
-/// Whether the Day page's Profit tile shows when the server sends a profit.
-/// OFF until the Manager says the user signed it off.
-bool kDayProfitShown = false;
+/// Whether the Day page's Profit tile (and the medicine list behind it) shows
+/// when the server sends a profit. OFF in builds; `--dart-define=DAY_PROFIT=true`
+/// turns it on (the e2e run does).
+bool kDayProfitShown = const bool.fromEnvironment('DAY_PROFIT');
 
 const swipeMinPx = 60.0;
 const swipeMaxMs = 700;
