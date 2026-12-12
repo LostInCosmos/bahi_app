@@ -7,6 +7,7 @@ import '../../../core/api/api_client.dart';
 import '../../../core/disk/bill_image_cache.dart';
 import '../../../core/utils/offset_2d.dart';
 import '../models/invoice.dart';
+import '../models/master_suggestion.dart';
 import '../models/job_status.dart';
 import '../models/purchase_export.dart';
 import '../../../core/api/idempotency.dart';
@@ -238,9 +239,10 @@ extension InvoiceApi on ApiClient {
   /// checking the bill (the server's own words), 422 for an empty or too long
   /// name. Only the name and its link change, never a quantity, rate or stock.
   Future<({InvoiceDetail detail, bool linked, String? masterName, String result})> renameInvoiceLine(
-      int invoiceId, int index, String productName) async {
-    final body = ApiClient.jsonObject(
-        await patchJson('/invoices/$invoiceId/lines/$index', {'product_name': productName}));
+      int invoiceId, int index, String productName, {int? masterId}) async {
+    // A picked master (DAS-224): the line takes its name and connects to it only.
+    final body = ApiClient.jsonObject(await patchJson(
+        '/invoices/$invoiceId/lines/$index', {'product_name': productName, if (masterId != null) 'master_id': masterId}));
     // The two answers about the new name are on the renamed line only: read
     // here, not on LineItem, which is also what a save sends.
     final lines = body['line_items'];
@@ -253,15 +255,12 @@ extension InvoiceApi on ApiClient {
     );
   }
 
-  /// DAS-224: master medicine names that start like [q] (GET
-  /// /catalog/suggest, names only, at most 8; the server wants two letters).
+  /// DAS-224: master medicines for what is typed (GET /catalog/suggest, at
+  /// most 8 rows; the server wants two letters and does the fuzzy matching).
   /// Throws what the server refused with (a 429 when asked too fast): the
   /// caller shows nothing then.
-  Future<List<String>> suggestMedicineNames(String q) async {
-    final body = ApiClient.jsonObject(await get('/catalog/suggest', query: {'q': q}));
-    final items = body['items'];
-    return items is List ? [for (final i in items) if (i is String) i] : const [];
-  }
+  Future<List<MasterSuggestion>> suggestMedicineNames(String q) async =>
+      MasterSuggestion.fromAnswer(ApiClient.jsonObject(await get('/catalog/suggest', query: {'q': q})));
 
   /// DAS-224: how the new name landed: `matched`, `sent_to_admin` or
   /// `not_connected`, from the PATCH answer's `rename_result` (the line's own

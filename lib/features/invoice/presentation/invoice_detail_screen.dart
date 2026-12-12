@@ -212,11 +212,11 @@ class _InvoiceDetailScreenState extends State<InvoiceDetailScreen> {
       showDragHandle: true,
       builder: (_) => RenameLineSheet(
         name: detail.lineItems[index].productName,
-        onSave: (name) async {
+        onSave: (name, masterId) async {
           final was = detail.lineItems[index].productName;
           final ({InvoiceDetail detail, bool linked, String? masterName, String result}) next;
           try {
-            next = await ApiClient.instance.renameInvoiceLine(widget.invoiceId, index, name);
+            next = await ApiClient.instance.renameInvoiceLine(widget.invoiceId, index, name, masterId: masterId);
           } on ApiException catch (e) {
             // Refused (under review, or the medicine got verified meanwhile):
             // the sheet shows the server's words; the bill is read again so

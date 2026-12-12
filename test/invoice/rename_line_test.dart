@@ -10,6 +10,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import 'package:gst_bill_app/core/api/api_client.dart';
 import 'package:gst_bill_app/core/api/api_exception.dart';
+import 'package:gst_bill_app/features/invoice/models/master_suggestion.dart';
 import 'package:gst_bill_app/features/invoice/widgets/rename_line_sheet.dart';
 import 'package:gst_bill_app/core/config/rename_line.dart';
 import 'package:gst_bill_app/core/widgets/busy_button.dart';
@@ -73,6 +74,14 @@ class _Server {
                       linked: true,
                       master: 'UPRISE-D3 60K SYRUP'),
               patchStatus);
+        }
+        if (req.url.path == '/catalog/suggest') {
+          return _json({
+            'items': ['UPRISE-D3 60K SYRUP'],
+            'rows': [
+              {'id': 41, 'name': 'UPRISE-D3 60K SYRUP', 'pack': '1 bottle', 'mrp': 70}
+            ]
+          });
         }
         if (req.url.path == '/invoices/9') return _json(_bill(locked: locked || _lockedNow));
         return http.Response('', 404); // the bill photo
@@ -141,6 +150,26 @@ void main() {
     expect(find.text('UPRISE D3 60K SYP'), findsOneWidget,
         reason: 'the old name, struck through');
     expect(find.text('✓ Matched to UPRISE-D3 60K SYRUP'), findsOneWidget);
+  });
+
+  testWidgets('DAS-224: picking a master from the list sends product_name and master_id on the PATCH',
+      (tester) async {
+    final server = _Server();
+    await _open(tester, server);
+    await tester.tap(find.byKey(const ValueKey('line-edit-0')));
+    await tester.pumpAndSettle();
+    await http.runWithClient(() async {
+      await tester.enterText(find.byKey(const ValueKey('rename-name')), 'uprise');
+      await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 400)));
+      await tester.pump(const Duration(milliseconds: 300));
+      await tester.pump();
+      expect(find.text('1 bottle · ₹70'), findsOneWidget);
+      await tester.tap(find.byKey(const ValueKey('rename-suggestion-0')));
+      await tester.pump();
+      await tester.tap(find.byKey(const ValueKey('rename-save')));
+      await _settle(tester);
+    }, () => server.client);
+    expect(server.patchSent, {'product_name': 'UPRISE-D3 60K SYRUP', 'master_id': 41});
   });
 
   testWidgets('a line the server marks rename_locked has no pencil and says Verified; the other keeps its pencil', (tester) async {
@@ -278,11 +307,11 @@ void main() {
   });
 
   group('DAS-224 sheet', () {
-    Future<void> sheet(WidgetTester tester, Future<List<String>> Function(String) suggest,
-        {String name = 'DOLO 65O TAB'}) async {
+    Future<void> sheet(WidgetTester tester, Future<List<MasterSuggestion>> Function(String) suggest,
+        {String name = 'DOLO 65O TAB', Future<void> Function(String, int?)? onSave}) async {
       await tester.pumpWidget(MaterialApp(
           home: Scaffold(
-              body: RenameLineSheet(name: name, onSave: (_) async {}, suggest: suggest))));
+              body: RenameLineSheet(name: name, onSave: onSave ?? (_, __) async {}, suggest: suggest))));
       await tester.pump();
     }
 
@@ -303,7 +332,7 @@ void main() {
       final asked = <String>[];
       await sheet(tester, (q) async {
         asked.add(q);
-        return ['DOLO 650 TAB', 'DOLO 500 TAB'];
+        return [const MasterSuggestion(id: 1, name: 'DOLO 650 TAB'), const MasterSuggestion(id: 2, name: 'DOLO 500 TAB')];
       });
       final f = find.byKey(const ValueKey('rename-name'));
       await tester.enterText(f, 'do');
@@ -341,7 +370,8 @@ void main() {
       expect(tester.widget<BusyFilledButton>(find.byKey(const ValueKey('rename-save'))).onPressed, isNotNull);
     });
 
-    testWidgets('a refusal (429) or an error shows nothing, not even "No match"', (tester) async {
+    testWidgets('a refusal (429) or an error: "Suggestions not available.", never "No match", typing goes on',
+        (tester) async {
       await sheet(tester, (_) async => throw ApiException(429, 'slow down'));
       await tester.enterText(find.byKey(const ValueKey('rename-name')), 'DOLO');
       await tester.pump(const Duration(milliseconds: 300));
@@ -349,14 +379,83 @@ void main() {
       expect(find.byKey(const ValueKey('rename-suggestions')), findsNothing);
       expect(find.textContaining('No match'), findsNothing);
       expect(find.textContaining('slow down'), findsNothing);
+      expect(find.text('Suggestions not available.'), findsOneWidget);
+      expect(tester.widget<BusyFilledButton>(find.byKey(const ValueKey('rename-save'))).onPressed, isNotNull);
+    });
+
+    testWidgets('rows show pack and price on the right: whole rupees without decimals, what it has when one is missing',
+        (tester) async {
+      await sheet(tester, (_) async => const [
+            MasterSuggestion(id: 1, name: 'DOLO 650 TAB', pack: '15 tab strip', mrp: 33),
+            MasterSuggestion(id: 2, name: 'ZINCOVIT', pack: '10 tab strip'),
+            MasterSuggestion(id: 3, name: 'ZINC SYRUP', mrp: 68.5),
+            MasterSuggestion(id: 4, name: 'ZINNAT'),
+          ]);
+      await tester.enterText(find.byKey(const ValueKey('rename-name')), 'zin');
+      await tester.pump(const Duration(milliseconds: 300));
+      await tester.pump();
+      expect(find.text('15 tab strip · ₹33'), findsOneWidget);
+      expect(find.text('10 tab strip'), findsOneWidget);
+      expect(find.text('₹68.50'), findsOneWidget);
+      expect(find.byKey(const ValueKey('rename-suggestion-3')), findsOneWidget);
+    });
+
+    testWidgets('a picked master sends its id with the name', (tester) async {
+      final sent = <(String, int?)>[];
+      await sheet(tester, (_) async => const [MasterSuggestion(id: 7, name: 'DOLO 650 TAB', pack: '15 tab strip', mrp: 33)],
+          onSave: (n, id) async => sent.add((n, id)));
+      await tester.enterText(find.byKey(const ValueKey('rename-name')), 'dolo');
+      await tester.pump(const Duration(milliseconds: 300));
+      await tester.pump();
+      await tester.tap(find.byKey(const ValueKey('rename-suggestion-0')));
+      await tester.pump();
+      await tester.tap(find.byKey(const ValueKey('rename-save')));
+      await tester.pump();
+      expect(sent, [('DOLO 650 TAB', 7)]);
+    });
+
+    testWidgets('typing after a pick drops the master: a typed name keeps the strict rule (no master_id)',
+        (tester) async {
+      final sent = <(String, int?)>[];
+      await sheet(tester, (_) async => const [MasterSuggestion(id: 7, name: 'DOLO 650 TAB')],
+          onSave: (n, id) async => sent.add((n, id)));
+      final f = find.byKey(const ValueKey('rename-name'));
+      await tester.enterText(f, 'dolo');
+      await tester.pump(const Duration(milliseconds: 300));
+      await tester.pump();
+      await tester.tap(find.byKey(const ValueKey('rename-suggestion-0')));
+      await tester.pump();
+      await tester.enterText(f, 'DOLO 650 TABX');
+      await tester.pump();
+      await tester.tap(find.byKey(const ValueKey('rename-save')));
+      await tester.pump();
+      expect(sent, [('DOLO 650 TABX', null)]);
+    });
+
+    test('names only (a server before the rows) still gives rows without an id', () {
+      final r = MasterSuggestion.fromAnswer({'items': ['A', 'B']});
+      expect([for (final m in r) m.name], ['A', 'B']);
+      expect(r.first.id, isNull);
+      expect(r.first.detail, isNull);
+    });
+
+    test('rows win over items', () {
+      final r = MasterSuggestion.fromAnswer({
+        'items': ['X'],
+        'rows': [
+          {'id': 5, 'name': 'Y', 'pack': '10 tab strip', 'mrp': 30}
+        ]
+      });
+      expect(r.single.id, 5);
+      expect(r.single.detail, '10 tab strip · ₹30');
     });
 
     testWidgets('an older answer never replaces a newer one', (tester) async {
-      final slow = Completer<List<String>>();
+      final slow = Completer<List<MasterSuggestion>>();
       var n = 0;
       await sheet(tester, (q) {
         n++;
-        return n == 1 ? slow.future : Future.value(['DOLO 650 TAB']);
+        return n == 1 ? slow.future : Future.value([const MasterSuggestion(name: 'DOLO 650 TAB')]);
       });
       final f = find.byKey(const ValueKey('rename-name'));
       await tester.enterText(f, 'do');
@@ -364,7 +463,7 @@ void main() {
       await tester.enterText(f, 'dolo');
       await tester.pump(const Duration(milliseconds: 300));
       await tester.pump();
-      slow.complete(['OLD ANSWER']);
+      slow.complete([const MasterSuggestion(name: 'OLD ANSWER')]);
       await tester.pump();
       expect(find.text('OLD ANSWER'), findsNothing);
       expect(find.text('DOLO 650 TAB'), findsOneWidget);

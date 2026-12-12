@@ -37,6 +37,8 @@ void main() {
     // Typing two letters or more offers the master names; tapping one fills the field.
     await $(const ValueKey('rename-name')).enterText('DOLO 65');
     await $(const ValueKey('rename-suggestion-0')).waitUntilVisible(timeout: const Duration(seconds: 20));
+    // The row shows the master's pack and last price beside its name.
+    expect(find.textContaining('₹33'), findsWidgets, reason: 'the row shows the price');
     await steps.shot('suggestions');
     await $(const ValueKey('rename-suggestion-0')).tap();
     await hideKeyboard($);
