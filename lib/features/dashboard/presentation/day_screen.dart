@@ -492,7 +492,7 @@ class _ProfitTile extends StatelessWidget {
                 Text('Profit · margin at MRP, before discounts', style: TextStyle(fontSize: 12, color: muted)),
                 Text(rupeesWhole(profit),
                     key: const ValueKey('day-profit-value'),
-                    style: TextStyle(fontSize: 28, fontWeight: FontWeight.w800, color: colors.primary)),
+                    style: TextStyle(fontSize: 28, fontWeight: FontWeight.w800, color: marginGreen(context))),
                 Text('Tap to see each medicine', style: TextStyle(fontSize: 12, color: muted)),
                 if (missing > 0)
                   Text(

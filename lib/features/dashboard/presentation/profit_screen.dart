@@ -10,6 +10,10 @@ import '../../sales/data/sale_api.dart';
 import '../models/day_view.dart';
 import '../models/profit_items.dart';
 
+/// The margin's green: the web's mint on the dark theme, the theme's own on light.
+Color marginGreen(BuildContext context) =>
+    Theme.of(context).brightness == Brightness.dark ? const Color(0xFF7EE2B8) : Theme.of(context).colorScheme.primary;
+
 /// What the shop earned on one day, medicine by medicine (DAS-222, the web's
 /// ProfitScreen). Margin = MRP minus purchase rate for what was sold, before
 /// any discount given. Opened from the Day page's profit tile. One page of
@@ -106,7 +110,7 @@ class _ProfitScreenState extends State<ProfitScreen> {
                         style: TextStyle(fontSize: 13, color: colors.onSurfaceVariant))),
                 Text(rupeesWhole(s!.profit!),
                     key: const ValueKey('profit-total'),
-                    style: TextStyle(fontSize: 24, fontWeight: FontWeight.w800, color: colors.primary)),
+                    style: TextStyle(fontSize: 24, fontWeight: FontWeight.w800, color: marginGreen(context))),
               ]),
             if ((s?.profitMissing ?? 0) > 0)
               Padding(
@@ -171,7 +175,7 @@ class _ProfitScreenState extends State<ProfitScreen> {
                 style: TextStyle(
                     fontWeight: FontWeight.w700,
                     fontSize: miss ? 13 : 16,
-                    color: miss ? const Color(0xFFF2C76B) : colors.primary)),
+                    color: miss ? const Color(0xFFF2C76B) : marginGreen(context))),
           ]),
           const SizedBox(height: Spacing.xs),
           Wrap(spacing: Spacing.m, children: [
