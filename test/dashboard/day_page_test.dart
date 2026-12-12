@@ -186,6 +186,15 @@ void main() {
             'totals': {'profit': 12.5}
           })!
               .profit,
+          isNull,
+          reason: 'the tile is held back until signed off');
+      kDayProfitShown = true;
+      addTearDown(() => kDayProfitShown = false);
+      expect(
+          DaySummary.fromSummary({
+            'totals': {'profit': 12.5}
+          })!
+              .profit,
           12.5);
       expect(DaySummary.fromSummary({'days': []}), isNull);
       expect(DaySummary.fromSummary('x'), isNull);
@@ -219,8 +228,16 @@ void main() {
         reason: 'purchase bills by the date on the bill');
   });
 
-  testWidgets('a profit tile appears only when the server sends a number',
+  testWidgets('the profit the server sends is not shown while the tile is held back',
       (tester) async {
+    await _open(tester, _Server(profit: 321.5));
+    expect(find.text('Profit'), findsNothing);
+  });
+
+  testWidgets('a profit tile appears only when the server sends a number (once signed off)',
+      (tester) async {
+    kDayProfitShown = true;
+    addTearDown(() => kDayProfitShown = false);
     await _open(tester, _Server(profit: 321.5));
     expect(find.text('Profit'), findsOneWidget);
     expect(find.text('₹322'), findsOneWidget);

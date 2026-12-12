@@ -118,11 +118,17 @@ class DaySummary {
       gst: t.dblOr('gst'),
       cash: t.dblOr('cash_total'),
       online: t.dblOr('online_total'),
-      profit: t.dbl('profit'),
+      // Held back until the user signs off the profit tile (web mockup
+      // Dastavez-profit-mockup): the server already sends it.
+      profit: kDayProfitShown ? t.dbl('profit') : null,
       fromServer: true,
     );
   }
 }
+
+/// Whether the Day page's Profit tile shows when the server sends a profit.
+/// OFF until the Manager says the user signed it off.
+bool kDayProfitShown = false;
 
 const swipeMinPx = 60.0;
 const swipeMaxMs = 700;
