@@ -24,6 +24,16 @@ class ProductSummary {
   /// The drug schedule, `H`, `H1` or `X`; null when not tagged (DAS-183).
   final String? schedule;
 
+  /// DAS-199, all null when the server is older and sends none: packs in
+  /// expired batches that still hold stock, the earliest of those expiry
+  /// dates, the stock's cost summed batch by batch (expired included) and the
+  /// expired share of it. [expiryDate] is the soonest LIVE batch, so only
+  /// these show expired stock.
+  final double? expiredQuantity;
+  final String? expiredSince;
+  final double? stockValue;
+  final double? expiredValue;
+
   ProductSummary({
     required this.id,
     required this.name,
@@ -35,6 +45,10 @@ class ProductSummary {
     this.expiryDate,
     this.loose = LooseStock.none,
     this.schedule,
+    this.expiredQuantity,
+    this.expiredSince,
+    this.stockValue,
+    this.expiredValue,
   });
 
   factory ProductSummary.fromJson(Map<String, dynamic> json) => ProductSummary(
@@ -48,6 +62,10 @@ class ProductSummary {
         expiryDate: json.dateOnly('expiry_date'),
         loose: LooseStock.fromJson(json),
         schedule: json.str('schedule'),
+        expiredQuantity: json.dbl('expired_quantity'),
+        expiredSince: json.dateOnly('expired_since'),
+        stockValue: json.dbl('stock_value'),
+        expiredValue: json.dbl('expired_value'),
       );
 }
 
