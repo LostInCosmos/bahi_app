@@ -24,3 +24,6 @@ security_audit/
 # Patrol (DAS-109) generates these per run.
 **/test_bundle.dart
 .patrol.env
+
+# `flutter test --coverage` output (DAS-225).
+/coverage/
