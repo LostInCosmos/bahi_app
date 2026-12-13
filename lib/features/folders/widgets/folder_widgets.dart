@@ -154,6 +154,9 @@ class FolderTile extends StatelessWidget {
                         style: const TextStyle(fontWeight: FontWeight.w600)),
                     Text(
                         subtitle ?? plural(folder.billCount, 'bill'),
+                        // With larger text the tile has room for one line.
+                        maxLines: MediaQuery.textScalerOf(context).scale(14) > 14.5 ? 1 : null,
+                        overflow: MediaQuery.textScalerOf(context).scale(14) > 14.5 ? TextOverflow.ellipsis : null,
                         style: Theme.of(context)
                             .textTheme
                             .bodySmall
@@ -172,6 +175,11 @@ class FolderTile extends StatelessWidget {
   }
 }
 
+/// A tile's height: 56 at normal text, taller with it so the name and count
+/// are never cut (DAS-225).
+double _tileHeight(BuildContext context) =>
+    (MediaQuery.textScalerOf(context).scale(40) + 16).clamp(56.0, 200.0);
+
 /// A grid of [FolderTile]s, two across, sized to the compact tile rather than
 /// the bill cards' aspect ratio.
 SliverPadding folderTileGrid({
@@ -182,12 +190,13 @@ SliverPadding folderTileGrid({
 }) {
   return SliverPadding(
     padding: const EdgeInsets.fromLTRB(Spacing.m, Spacing.s, Spacing.m, 0),
-    sliver: SliverGrid(
-      gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+    sliver: SliverLayoutBuilder(
+      builder: (context, _) => SliverGrid(
+      gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
         crossAxisCount: 2,
         mainAxisSpacing: Spacing.s,
         crossAxisSpacing: Spacing.s,
-        mainAxisExtent: 56,
+        mainAxisExtent: _tileHeight(context),
       ),
       delegate: SliverChildBuilderDelegate(
         (context, i) => FolderTile(
@@ -197,7 +206,7 @@ SliverPadding folderTileGrid({
             onMenu: () => onMenu(folders[i])),
         childCount: folders.length,
       ),
-    ),
+    )),
   );
 }
 
@@ -207,20 +216,22 @@ Widget folderTileGridBox({
   required void Function(Folder) onOpen,
   required void Function(Folder) onMenu,
 }) {
-  return GridView.builder(
+  return Builder(
+    builder: (context) => GridView.builder(
     shrinkWrap: true,
     physics: const NeverScrollableScrollPhysics(),
-    gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+    gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
       crossAxisCount: 2,
       mainAxisSpacing: Spacing.s,
       crossAxisSpacing: Spacing.s,
-      mainAxisExtent: 56,
+      mainAxisExtent: _tileHeight(context),
     ),
     itemCount: folders.length,
     itemBuilder: (context, i) => FolderTile(
         folder: folders[i],
         onOpen: () => onOpen(folders[i]),
         onMenu: () => onMenu(folders[i])),
+  ),
   );
 }
 

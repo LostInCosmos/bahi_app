@@ -609,36 +609,55 @@ class _SaleReviewScreenState extends State<SaleReviewScreen> {
   Widget _cartRow(BuildContext context, int i, SaleTotals totals) {
     final c = widget.cart[i];
     final line = totals.lines[i];
+    final theme = Theme.of(context);
     final off = line.itemDiscountPaise > 0 && c.discount != null;
+    // With larger text the price block no longer fits beside the name, so it
+    // goes under the batch (DAS-225).
+    final largeText = MediaQuery.textScalerOf(context).scale(14) > 14.5;
+    final struck = off
+        ? Text(
+            rupees(line.gross),
+            style: theme.textTheme.bodySmall?.copyWith(
+              decoration: TextDecoration.lineThrough,
+              color: theme.colorScheme.onSurfaceVariant,
+            ),
+          )
+        : null;
+    final net = Text(
+      rupees(off ? line.gross - line.itemDiscount : line.gross),
+      style: largeText ? theme.textTheme.bodyLarge?.copyWith(fontWeight: FontWeight.w600) : null,
+    );
+    final offText = off ? Text(_offLabel(c.discount!), style: theme.textTheme.bodySmall) : null;
     return Card(
       child: ListTile(
         onTap: () => _edit(i),
         title: Text('${c.productName} × ${c.qtyText}'),
-        subtitle: c.shortStockNote == null
+        subtitle: c.shortStockNote == null && !largeText
             ? Text(batchLabel(c.batchNo))
             : Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
-                children: [Text(batchLabel(c.batchNo)), StockNote(c.shortStockNote!)],
+                children: [
+                  Text(batchLabel(c.batchNo)),
+                  if (c.shortStockNote != null) StockNote(c.shortStockNote!),
+                  if (largeText) ...[
+                    const SizedBox(height: Spacing.xs),
+                    Wrap(
+                      spacing: Spacing.s,
+                      crossAxisAlignment: WrapCrossAlignment.center,
+                      children: [net, if (struck != null) struck, if (offText != null) offText],
+                    ),
+                  ],
+                ],
               ),
         trailing: Row(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Column(
-              mainAxisAlignment: MainAxisAlignment.center,
-              crossAxisAlignment: CrossAxisAlignment.end,
-              children: [
-                if (off)
-                  Text(
-                    rupees(line.gross),
-                    style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                          decoration: TextDecoration.lineThrough,
-                          color: Theme.of(context).colorScheme.onSurfaceVariant,
-                        ),
-                  ),
-                Text(rupees(off ? line.gross - line.itemDiscount : line.gross)),
-                if (off) Text(_offLabel(c.discount!), style: Theme.of(context).textTheme.bodySmall),
-              ],
-            ),
+            if (!largeText)
+              Column(
+                mainAxisAlignment: MainAxisAlignment.center,
+                crossAxisAlignment: CrossAxisAlignment.end,
+                children: [if (struck != null) struck, net, if (offText != null) offText],
+              ),
             IconButton(icon: const Icon(Icons.edit_outlined), tooltip: 'Edit', onPressed: () => _edit(i)),
             IconButton(icon: const Icon(Icons.delete_outline), tooltip: 'Remove', onPressed: () => _remove(i)),
           ],
