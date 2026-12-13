@@ -80,16 +80,15 @@ class InventoryScreenState extends State<InventoryScreen> with TabScreen, TabHan
   /// as one line — only whichever of the three the server sent (DAS-81);
   /// all three are null together for a product with nothing in stock to
   /// price, so this is "if any", never a partial/misleading row.
-  static String? _batchDetails(ProductSummary p) {
+  static List<String> _batchDetails(ProductSummary p) {
     // "4 strips + 5" beside the tablet count in the chip (DAS-160).
     final breakdown = p.loose.packBreakdown(p.quantityOnHand);
-    final parts = [
+    return [
       if (breakdown != null) breakdown,
       if (p.netRate != null) 'Net ${rupees(p.netRate!)}',
       if (p.mrp != null) 'MRP ${rupees(p.mrp!)}',
       if (p.expiryDate != null) 'Exp ${p.expiryDate}',
     ];
-    return parts.isEmpty ? null : parts.join('  ·  ');
   }
 
   @override
@@ -290,7 +289,7 @@ class _ProductRow extends StatelessWidget {
                     ProductName(p.name,
                         qualifier: index.qualifier(p.id),
                         style: const TextStyle(fontWeight: FontWeight.w600),
-                        maxLines: 2,
+                        maxLines: 3,
                         overflow: TextOverflow.ellipsis),
                     if (p.pack != null && p.pack!.isNotEmpty || p.schedule != null)
                       Row(children: [
@@ -309,12 +308,19 @@ class _ProductRow extends StatelessWidget {
                         if (p.pack != null && p.pack!.isNotEmpty)
                           Text(p.pack!, style: Theme.of(context).textTheme.bodySmall?.copyWith(color: colors.onSurfaceVariant)),
                       ]),
-                    if (details != null) ...[
+                    // Never cut short: a narrow row carries whole parts to the
+                    // next line, so the expiry is always read (DAS-225).
+                    if (details.isNotEmpty) ...[
                       const SizedBox(height: 2),
-                      Text(
-                        details,
-                        style: Theme.of(context).textTheme.bodySmall?.copyWith(color: colors.onSurfaceVariant),
-                        overflow: TextOverflow.ellipsis,
+                      Wrap(
+                        spacing: Spacing.xs,
+                        children: [
+                          for (final (i, part) in details.indexed)
+                            Text(
+                              i == details.length - 1 ? part : '$part  ·',
+                              style: Theme.of(context).textTheme.bodySmall?.copyWith(color: colors.onSurfaceVariant),
+                            ),
+                        ],
                       ),
                     ],
                     if (warning != null) ...[
