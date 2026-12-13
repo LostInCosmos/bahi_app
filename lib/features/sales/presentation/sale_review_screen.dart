@@ -486,6 +486,7 @@ class _SaleReviewScreenState extends State<SaleReviewScreen> {
           const SizedBox(height: Spacing.xs),
           SegmentedButton<PaymentMode>(
             key: const ValueKey('payment-mode'),
+            style: const ButtonStyle(visualDensity: VisualDensity(vertical: 2)), // 48 px tall (DAS-225)
             segments: [
               for (final m in PaymentMode.values) ButtonSegment(value: m, label: Text(m.label)),
             ],

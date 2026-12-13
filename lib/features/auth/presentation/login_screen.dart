@@ -259,6 +259,13 @@ class _LoginScreenState extends State<LoginScreen> {
                                   Align(
                                     alignment: Alignment.centerRight,
                                     child: TextButton(
+                                      // The dark theme's green is too faint as
+                                      // small text (DAS-225).
+                                      style: Theme.of(context).brightness == Brightness.dark
+                                          ? TextButton.styleFrom(
+                                              foregroundColor: Color.lerp(
+                                                  Theme.of(context).colorScheme.primary, Colors.white, 0.35))
+                                          : null,
                                       onPressed: () =>
                                           context.say("Password reset isn't available yet — contact support."),
                                       child: const Text('Forgot password?'),
@@ -414,6 +421,9 @@ class _ModeToggle extends StatelessWidget {
       child: AnimatedContainer(
         duration: motion(context, 200),
         curve: Curves.easeOutCubic,
+        // At least a finger's width tall (DAS-225).
+        constraints: const BoxConstraints(minHeight: 48),
+        alignment: Alignment.center,
         padding: const EdgeInsets.symmetric(vertical: 10),
         decoration: BoxDecoration(
           color: selected ? colors.surface : Colors.transparent,

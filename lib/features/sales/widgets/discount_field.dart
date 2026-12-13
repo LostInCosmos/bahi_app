@@ -58,7 +58,7 @@ class DiscountField extends StatelessWidget {
               selected: {kind},
               showSelectedIcon: false,
               onSelectionChanged: (s) => onKindChanged(s.first),
-              style: const ButtonStyle(visualDensity: VisualDensity.compact),
+              style: const ButtonStyle(visualDensity: VisualDensity(horizontal: -2, vertical: 2)), // 48 px tall (DAS-225)
             ),
           ),
         ],

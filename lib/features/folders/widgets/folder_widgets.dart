@@ -162,7 +162,6 @@ class FolderTile extends StatelessWidget {
             ),
             IconButton(
               tooltip: 'Folder options',
-              visualDensity: VisualDensity.compact,
               icon: const Icon(Icons.more_vert_rounded, size: 20),
               onPressed: onMenu,
             ),
