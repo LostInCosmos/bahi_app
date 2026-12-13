@@ -7,10 +7,11 @@ import 'dart:math';
 /// lost (a timeout, a dropped connection) can be sent again without being
 /// done twice — a second sale, a second bill, a second voice job.
 ///
-/// The key is kept only across such a loss. Once the server has answered,
-/// 2xx or 4xx, [answered] gives the next send a new key: a refusal is never
-/// replayed at a corrected request, and the same request sent again on
-/// purpose is a new write. A changed request (a different [fingerprint])
+/// The key is kept across such a loss, and across any reply that is not the
+/// server's own: a gateway's error page (502, 504, 524), a cut-off body, a
+/// 409 still `in_progress`. Once the server has answered with a JSON object,
+/// [answered] gives the next send a new key: a refusal is never replayed at a
+/// corrected request, and the same request sent again on purpose is a new write. A changed request (a different [fingerprint])
 /// gets a new key by itself, so an edit after a lost answer is never
 /// refused as `key_reused`.
 class IdempotencyKey {

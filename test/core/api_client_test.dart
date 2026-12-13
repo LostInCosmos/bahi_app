@@ -358,6 +358,45 @@ void main() {
       expect(keys.toSet(), hasLength(1), reason: 'one key, three sends');
     });
 
+    test('a reply that is not our server\'s answer keeps the key; our own answer ends it (DAS-225)', () async {
+      http.Response page(int status, [String body = '<html>gateway</html>']) =>
+          http.Response(body, status, headers: {'content-type': 'text/html'});
+      final kept = <String, http.Response>{
+        'a gateway 502 page': page(502),
+        'an HTML 503': page(503),
+        'a gateway 504 page': page(504),
+        'a Cloudflare 524': page(524),
+        'a plain-text 500': page(500, 'Internal Server Error'),
+        'an empty 200': page(200, ''),
+        'a cut-off 200': page(200, '{"sale_id": 1'),
+        'still in progress after the wait': _json({'detail': {'error': 'in_progress'}}, 409),
+      };
+      final ended = <String, http.Response>{
+        'success': _json({'sale_id': 5}),
+        'a refusal': _json({'detail': 'no'}, 422),
+        "another 409": _json({'detail': {'error': 'oversold'}}, 409),
+        "our own 502": _json({'detail': 'could not store the recording'}, 502),
+        "our own 503": _json({'detail': 'busy'}, 503),
+      };
+      for (final (cases, same) in [(kept, true), (ended, false)]) {
+        for (final MapEntry(key: name, value: reply) in cases.entries) {
+          final keys = <String?>[];
+          final key = IdempotencyKey();
+          await http.runWithClient(() async {
+            for (var tapped = 0; tapped < 2; tapped++) {
+              // The timeout bounds the in_progress wait too.
+              await _outcome(api.postJson('/sales', {'a': 1},
+                  idempotency: key, timeout: const Duration(milliseconds: 30)));
+            }
+          }, () => MockClient((req) async {
+                keys.add(req.headers['Idempotency-Key']);
+                return reply;
+              }));
+          expect(keys.last == keys.first, same, reason: name);
+        }
+      }
+    });
+
     test('an upload keeps its key for the same file, and a timeout keeps it too', () async {
       final keys = <String?>[];
       var hang = true;

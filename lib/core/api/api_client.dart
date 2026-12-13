@@ -434,8 +434,10 @@ class ApiClient {
           throw ServerTimedOut(timeout);
         }
       }
-      // Answered, one way or the other: the next send is a new attempt.
-      idempotency.answered();
+      // A new key only once our server has answered. A gateway's error page,
+      // a cut-off body or a 409 still in progress says nothing about whether
+      // the write was done, so a second tap must ask under the same key (DAS-225).
+      if (_answered(res)) idempotency.answered();
     }
     if (res.statusCode == 401 && sent != null) await _sessionRefused(sent);
     _applyVersionGate(res);
@@ -466,6 +468,18 @@ class ApiClient {
   /// How long a keyed write waits before asking again after `409 in_progress`.
   @visibleForTesting
   static Duration inProgressRetryDelay = const Duration(seconds: 2);
+
+  /// Whether [res] is the server's final answer to a keyed write. It answers
+  /// every one with a JSON object, stored answers included, and forgets the key
+  /// if it crashes; the web app's rule is the same (DAS-225).
+  static bool _answered(http.Response res) {
+    try {
+      if (jsonDecode(res.body) is! Map) return false;
+    } on FormatException {
+      return false;
+    }
+    return !(res.statusCode == 409 && _errorCodeOf(res) == 'in_progress');
+  }
 
   /// The server's machine-readable error in [res], top-level or under
   /// `detail`, or null.
