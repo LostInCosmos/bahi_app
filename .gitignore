@@ -27,3 +27,6 @@ security_audit/
 
 # `flutter test --coverage` output (DAS-225).
 /coverage/
+
+# Local mockup harnesses and screenshots, never committed (DAS-225).
+/tool/mockups/
