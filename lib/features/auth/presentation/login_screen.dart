@@ -259,13 +259,7 @@ class _LoginScreenState extends State<LoginScreen> {
                                   Align(
                                     alignment: Alignment.centerRight,
                                     child: TextButton(
-                                      // The dark theme's green is too faint as
-                                      // small text (DAS-225).
-                                      style: Theme.of(context).brightness == Brightness.dark
-                                          ? TextButton.styleFrom(
-                                              foregroundColor: Color.lerp(
-                                                  Theme.of(context).colorScheme.primary, Colors.white, 0.35))
-                                          : null,
+                                      style: TextButton.styleFrom(foregroundColor: accentText(Theme.of(context))),
                                       onPressed: () =>
                                           context.say("Password reset isn't available yet — contact support."),
                                       child: const Text('Forgot password?'),

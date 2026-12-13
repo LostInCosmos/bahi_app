@@ -74,6 +74,12 @@ ColorScheme _buildColorScheme({required Brightness brightness, required bool isK
   );
 }
 
+/// The accent for small text. The dark theme's own accent is too faint as
+/// words on the dark surface, so it is lightened there (DAS-225).
+Color accentText(ThemeData theme) => theme.brightness == Brightness.dark
+    ? Color.lerp(theme.colorScheme.primary, Colors.white, 0.35)!
+    : theme.colorScheme.primary;
+
 ThemeData buildAppTheme({required Brightness brightness, String businessType = kDefaultBusinessType}) {
   final isKirana = businessType == 'kirana';
   final colorScheme = _buildColorScheme(brightness: brightness, isKirana: isKirana);

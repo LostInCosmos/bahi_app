@@ -39,8 +39,11 @@ void main() {
   }
 
   testWidgets('login: the Log in / Sign up switch and the password link', (tester) async {
-    // A phone's height: the footer's legal links, below it, are still faint.
     await check(tester, const LoginScreen(), [androidTapTargetGuideline, textContrastGuideline]);
+  });
+
+  testWidgets('login: the Terms and Privacy links under the form', (tester) async {
+    await check(tester, const LoginScreen(), [textContrastGuideline], height: 1600);
   });
 
   testWidgets('sale review: the discount and Cash / Online switches', (tester) async {

@@ -95,7 +95,7 @@ class LegalLinksText extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final base = theme.textTheme.bodySmall?.copyWith(color: theme.colorScheme.onSurfaceVariant);
-    final link = base?.copyWith(color: theme.colorScheme.primary, fontWeight: FontWeight.w600);
+    final link = base?.copyWith(color: accentText(theme), fontWeight: FontWeight.w600);
     return Text.rich(
       TextSpan(
         style: base,
