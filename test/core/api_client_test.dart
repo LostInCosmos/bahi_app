@@ -397,6 +397,19 @@ void main() {
       }
     });
 
+    test('the same body on another path is another write (DAS-225)', () async {
+      final keys = <String?>[];
+      final key = IdempotencyKey();
+      await http.runWithClient(() async {
+        await _outcome(api.postJson('/voice-orders/1/confirm', {}, idempotency: key));
+        await _outcome(api.postJson('/voice-orders/2/confirm', {}, idempotency: key));
+      }, () => MockClient((req) async {
+            keys.add(req.headers['Idempotency-Key']);
+            throw http.ClientException('gone', req.url);
+          }));
+      expect(keys[1], isNot(keys[0]));
+    });
+
     test('an upload keeps its key for the same file, and a timeout keeps it too', () async {
       final keys = <String?>[];
       var hang = true;

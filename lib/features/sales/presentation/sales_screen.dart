@@ -26,6 +26,7 @@ import '../models/sale.dart';
 import '../models/sale_totals.dart';
 import '../widgets/discount_field.dart';
 import '../widgets/stock_note.dart';
+import '../../../core/api/idempotency.dart';
 import 'sale_receipt_screen.dart';
 import 'sale_review_screen.dart';
 
@@ -62,6 +63,10 @@ class SalesScreenState extends State<SalesScreen> with TabScreen {
   /// the same list and the same match as the Inventory tab.
   String _query = '';
   final List<CartEntry> _cart = [];
+
+  /// The cart's own key, not the review screen's: Back and Complete sale again
+  /// is still the same sale. A new one only when the cart empties (DAS-225).
+  IdempotencyKey _cartKey = IdempotencyKey(keptAcrossEdits: true);
   final List<_VoiceJobItem> _voiceJobs = [];
 
   @override
@@ -195,13 +200,14 @@ class SalesScreenState extends State<SalesScreen> with TabScreen {
 
   Future<void> _openReview() async {
     final saleId = await Navigator.of(context).push<int>(
-      MaterialPageRoute(builder: (_) => SaleReviewScreen(cart: _cart)),
+      MaterialPageRoute(builder: (_) => SaleReviewScreen(cart: _cart, saleKey: _cartKey)),
     );
     // The review screen mutates `_cart` in place (removals, edits), so always
     // rebuild to reflect that even when the sale wasn't completed.
     if (!mounted) return;
     setState(() {
       if (saleId != null) _cart.clear();
+      if (_cart.isEmpty) _cartKey = IdempotencyKey(keptAcrossEdits: true);
     });
     if (saleId == null || !mounted) return;
     unawaited(refresh());

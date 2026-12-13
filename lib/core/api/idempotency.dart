@@ -15,15 +15,23 @@ import 'dart:math';
 /// gets a new key by itself, so an edit after a lost answer is never
 /// refused as `key_reused`.
 class IdempotencyKey {
+  /// With [keptAcrossEdits] the key stays through a change of content while a
+  /// send is unanswered: the sale cart's key (DAS-225). If the first send was
+  /// saved, the server then refuses the edited one (`422 key_reused`) instead
+  /// of saving a second sale; if it never arrived, the edited one saves.
+  IdempotencyKey({this.keptAcrossEdits = false});
+
+  final bool keptAcrossEdits;
   String _value = _fresh();
   String? _fingerprint;
 
   /// The key for a request whose content is [fingerprint] (the JSON body,
-  /// or what identifies an upload): the same while the content is the same.
+  /// or what identifies an upload, with its path): the same while the content
+  /// is the same.
   String keyFor(String fingerprint) {
     if (fingerprint != _fingerprint) {
+      if (!keptAcrossEdits || _fingerprint == null) _value = _fresh();
       _fingerprint = fingerprint;
-      _value = _fresh();
     }
     return _value;
   }

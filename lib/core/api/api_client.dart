@@ -501,7 +501,7 @@ class ApiClient {
       {bool auth = true, Duration timeout = readTimeout, IdempotencyKey? idempotency}) {
     final encoded = jsonEncode(body);
     return _send((h) => _http.post(_uri(path), headers: h, body: encoded),
-        auth: auth, json: true, timeout: timeout, idempotency: idempotency, fingerprint: encoded);
+        auth: auth, json: true, timeout: timeout, idempotency: idempotency, fingerprint: '$path|$encoded');
   }
 
   Future<http.Response> patchJson(String path, Object body) =>
@@ -516,7 +516,7 @@ class ApiClient {
       {Duration timeout = readTimeout, IdempotencyKey? idempotency}) {
     final encoded = jsonEncode(body);
     return _send((h) => _http.put(_uri(path), headers: h, body: encoded),
-        json: true, timeout: timeout, idempotency: idempotency, fingerprint: encoded);
+        json: true, timeout: timeout, idempotency: idempotency, fingerprint: '$path|$encoded');
   }
 
   Future<http.Response> delete(String path) => _send((h) => _http.delete(_uri(path), headers: h));

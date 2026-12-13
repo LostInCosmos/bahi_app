@@ -38,7 +38,9 @@ import '../../../core/api/idempotency.dart';
 class SaleReviewScreen extends StatefulWidget {
   final List<CartEntry> cart;
   final SaleDetail? editing;
-  const SaleReviewScreen({super.key, required this.cart, this.editing});
+  /// The cart's key, held by whoever holds the cart; none when editing a bill.
+  final IdempotencyKey? saleKey;
+  const SaleReviewScreen({super.key, required this.cart, this.editing, this.saleKey});
 
   @override
   State<SaleReviewScreen> createState() => _SaleReviewScreenState();
@@ -46,7 +48,7 @@ class SaleReviewScreen extends StatefulWidget {
 
 class _SaleReviewScreenState extends State<SaleReviewScreen> {
   /// One sale, however many times Complete sale has to be sent.
-  final _saleKey = IdempotencyKey();
+  late final _saleKey = widget.saleKey ?? IdempotencyKey();
   final _buyerNameController = TextEditingController();
   final _buyerGstinController = TextEditingController();
   final _buyerPhoneController = TextEditingController();
@@ -300,6 +302,9 @@ class _SaleReviewScreenState extends State<SaleReviewScreen> {
             'Change the date or the batch.');
       } else if (e.statusCode == 422 && detail is String && e.field == 'sale_date') {
         setState(() => _dateError = detail);
+      } else if (detail is Map && detail['error'] == 'key_reused') {
+        // The cart changed after a send whose answer was lost (DAS-225).
+        setState(() => _message = 'This sale may already be saved. Check Sales history before saving again.');
       } else if (detail is Map && detail['error'] == 'date_outside_month') {
         setState(() => _dateError = '${detail['message'] ?? 'A bill can only move within its own month.'}');
       } else if (detail is Map && detail['error'] == 'insufficient_stock') {
