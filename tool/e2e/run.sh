@@ -218,7 +218,12 @@ for flow in "${FLOWS[@]}"; do
   patrol_pid=$!
   # The watchdog: stops this flow's Patrol (and the Dart and Gradle it runs)
   # if it outlives its time.
-  ( sleep $(( ${E2E_FLOW_MINUTES:-20} * 60 )); touch "$RUN_DIR/$flow.timedout"
+  # Stopping the watchdog must stop its sleep too: a sleep left behind holds
+  # this script's output open, so a piped run never ends.
+  ( trap 'kill "$nap" 2>/dev/null; exit' TERM
+    sleep $(( ${E2E_FLOW_MINUTES:-20} * 60 )) & nap=$!
+    wait "$nap"
+    touch "$RUN_DIR/$flow.timedout"
     pkill -TERM -f "patrol test -d $SERIAL" 2>/dev/null; pkill -TERM -P "$patrol_pid" 2>/dev/null
     kill -TERM "$patrol_pid" 2>/dev/null ) &
   watchdog=$!
