@@ -141,9 +141,13 @@ extension SaleApi on ApiClient {
       {String? startDate,
       String? endDate,
       int? limit,
-      SaleSummary? before}) async {
+      SaleSummary? before,
+      String? q}) async {
     final res = await get('/sales', query: {
       ...ApiClient.dateRange(startDate, endDate),
+      // DAS-194: buyer name, phone, bill number or a medicine on the bill; the
+      // server ignores under 2 characters and an old server ignores it all.
+      if (q != null && q.trim().length >= 2) 'q': q.trim(),
       if (limit != null) 'limit': '$limit',
       if (before != null) ...{
         'before_date': before.saleDateRaw,

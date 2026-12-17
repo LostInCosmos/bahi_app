@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
@@ -34,6 +36,13 @@ class SalesHistoryScreenState extends State<SalesHistoryScreen> with TabScreen {
   /// range into a page.
   late final Pager<SaleSummary> _pager = Pager(_fetchPage);
   String? _qStart, _qEnd;
+
+  /// The search as sent (DAS-194): what was typed, once typing paused for
+  /// 300 ms and it was 2 or more letters; empty is no search.
+  final _searchController = TextEditingController();
+  Timer? _debounce;
+  String _qSearch = '';
+  bool _searching = false;
   bool _loading = false;
   bool _exporting = false;
   String? _error;
@@ -50,8 +59,8 @@ class SalesHistoryScreenState extends State<SalesHistoryScreen> with TabScreen {
   /// Called by HomeScreen when this tab is selected — IndexedStack keeps this
   /// widget's state alive across tab switches.
   @override
-  Future<void> refresh() async {
-    if (_loading) return;
+  Future<void> refresh({bool force = false}) async {
+    if (_loading && !force) return;
     setState(() {
       _loading = true;
       _error = null;
@@ -59,18 +68,72 @@ class SalesHistoryScreenState extends State<SalesHistoryScreen> with TabScreen {
     try {
       _qStart = isoDate(_startDate);
       _qEnd = isoDate(_endDate);
+      _qSearch = _applied(_searchController.text);
       final current = await _pager.reload();
       if (!mounted || !current) return;
       setState(() {});
     } catch (e) {
       if (mounted) setState(() => _error = 'Could not load sales: $e');
     } finally {
-      if (mounted) setState(() => _loading = false);
+      if (mounted) {
+        setState(() {
+          _loading = false;
+          _searching = false;
+        });
+      }
     }
   }
 
+  static String _applied(String typed) => typed.trim().length >= 2 ? typed.trim() : '';
+
+  /// The field changed: 300 ms after typing stops the list is asked again. The
+  /// list on screen stays until the answer arrives.
+  void _onSearchChanged(String typed) {
+    setState(() {});
+    _debounce?.cancel();
+    if (_applied(typed) == _qSearch) return;
+    _debounce = Timer(const Duration(milliseconds: 300), () {
+      if (!mounted) return;
+      setState(() => _searching = true);
+      unawaited(refresh(force: true));
+    });
+  }
+
+  void _clearSearch() {
+    _debounce?.cancel();
+    _searchController.clear();
+    setState(() {});
+    if (_qSearch.isNotEmpty) {
+      setState(() => _searching = true);
+      unawaited(refresh(force: true));
+    }
+  }
+
+  @override
+  void dispose() {
+    _debounce?.cancel();
+    _searchController.dispose();
+    super.dispose();
+  }
+
+  /// "3 bills found · 1 Dec to 17 Dec", naming the range the search stays in.
+  String _foundLine() {
+    final n = _pager.items.length;
+    final count = '${plural(n, 'bill')}${_pager.hasMore ? '+' : ''} found';
+    final s = _qStart == null ? null : DateTime.tryParse(_qStart!);
+    final e = _qEnd == null ? null : DateTime.tryParse(_qEnd!);
+    final range = s != null && e != null
+        ? '${shortDate(s)} to ${shortDate(e)}'
+        : s != null
+            ? 'from ${shortDate(s)}'
+            : e != null
+                ? 'up to ${shortDate(e)}'
+                : 'all dates';
+    return '$count · $range';
+  }
+
   Future<List<SaleSummary>> _fetchPage(SaleSummary? last, int limit) =>
-      ApiClient.instance.listSales(startDate: _qStart, endDate: _qEnd, limit: limit, before: last);
+      ApiClient.instance.listSales(startDate: _qStart, endDate: _qEnd, limit: limit, before: last, q: _qSearch);
 
   Future<void> _more() async {
     if (await _pager.more() && mounted) setState(() {});
@@ -116,11 +179,39 @@ class SalesHistoryScreenState extends State<SalesHistoryScreen> with TabScreen {
               child: BusyFilledButton(busy: _exporting, onPressed: _export, label: 'Export', icon: Icons.ios_share)),
         ],
       ),
+      const SizedBox(height: Spacing.m),
+      TextField(
+        key: const ValueKey('sales-search'),
+        controller: _searchController,
+        onChanged: _onSearchChanged,
+        textInputAction: TextInputAction.search,
+        decoration: InputDecoration(
+          labelText: 'Search by customer, bill no. or medicine',
+          prefixIcon: const Icon(Icons.search),
+          suffixIcon: _searchController.text.isEmpty
+              ? null
+              : IconButton(
+                  key: const ValueKey('sales-search-clear'),
+                  icon: const Icon(Icons.close),
+                  tooltip: 'Clear search',
+                  onPressed: _clearSearch,
+                ),
+        ),
+      ),
+      if (_searching)
+        const Padding(padding: EdgeInsets.only(top: Spacing.s), child: Text('Searching…'))
+      else if (_qSearch.isNotEmpty && _error == null && _pager.items.isNotEmpty)
+        Padding(
+          padding: const EdgeInsets.only(top: Spacing.s),
+          child: Text(_foundLine(), key: const ValueKey('sales-found-line')),
+        ),
       ErrorText(_error),
       const SizedBox(height: Spacing.m),
       // Not under an error: "No sales yet" beneath "Could not load" reads as fact.
-      if (_pager.items.isEmpty && !_loading && _error == null)
+      if (_pager.items.isEmpty && !_loading && _error == null && _qSearch.isEmpty)
         const EmptyHint(icon: Icons.point_of_sale_outlined, text: 'No sales yet'),
+      if (_pager.items.isEmpty && !_loading && _error == null && _qSearch.isNotEmpty)
+        EmptyHint(icon: Icons.search_off, text: 'No bills match "$_qSearch" in this range'),
     ];
     return RefreshIndicator(
       onRefresh: refresh,
