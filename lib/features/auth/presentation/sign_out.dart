@@ -4,6 +4,7 @@ import '../../../core/api/api_client.dart';
 import '../../../core/disk/bill_image_cache.dart';
 import '../../../core/disk/pending_photo_store.dart';
 import '../../capture/data/batch_store.dart';
+import '../../sales/models/open_bills.dart';
 import 'login_screen.dart';
 
 /// Ends this device's session and lands on the login screen with nothing
@@ -15,6 +16,17 @@ import 'login_screen.dart';
 /// goes through `ApiClient.onSessionEnded` in `app/app.dart` instead, which
 /// also says why.
 Future<void> signOut(BuildContext context) async {
+  // Open bills (DAS-229) keep their lines but lose the customer's name, phone,
+  // doctor and GSTIN: the next person on a shared phone must not read them.
+  // Only here, on the shopkeeper's own Sign out; an expired session keeps them.
+  final shopId = ApiClient.instance.tenantId;
+  if (shopId != null) {
+    try {
+      await OpenBills.clearCustomersOnDevice(shopId);
+    } catch (_) {
+      // never blocks signing out
+    }
+  }
   await ApiClient.instance.logout();
   imageCache.clear();
   if (!context.mounted) return;

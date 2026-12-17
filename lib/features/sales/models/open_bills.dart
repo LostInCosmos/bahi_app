@@ -144,6 +144,44 @@ class OpenBills extends ChangeNotifier {
 
   /// Loads this shop's bills. A different shop's bills are dropped from the
   /// phone, so one shop never sees another's customers.
+  /// The details that name a person: removed from every open bill when the
+  /// shopkeeper signs out, so the next person on a shared phone does not see a
+  /// customer's name or phone. The lines, the price, the discount and the
+  /// payment stay (DAS-229).
+  static const customerDetailKeys = [
+    'buyer_name',
+    'buyer_phone',
+    'buyer_gstin',
+    'doctor',
+    'customer',
+    'rx_id',
+    'label',
+  ];
+
+  /// Clears [customerDetailKeys] on every open bill kept for [shopId], in
+  /// storage. Only an explicit Sign out calls this; a session the server
+  /// ended (a 401) keeps the bills whole, as the same shop signs back in.
+  static Future<void> clearCustomersOnDevice(int shopId, {SharedPreferences? prefs}) async {
+    final p = prefs ?? await SharedPreferences.getInstance();
+    final key = 'open_bills_$shopId';
+    final raw = p.getString(key);
+    if (raw == null) return;
+    try {
+      final j = jsonDecode(raw) as Map<String, dynamic>;
+      for (final b in (j['bills'] as List)) {
+        final d = (b as Map<String, dynamic>)['details'];
+        if (d is Map) {
+          for (final k in customerDetailKeys) {
+            d.remove(k);
+          }
+        }
+      }
+      await p.setString(key, jsonEncode(j));
+    } catch (_) {
+      await p.remove(key); // unreadable: better gone than kept with names in it
+    }
+  }
+
   static Future<OpenBills> load(int shopId, {SharedPreferences? prefs}) async {
     final p = prefs ?? await SharedPreferences.getInstance();
     for (final k in p

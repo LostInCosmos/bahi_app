@@ -19,6 +19,7 @@ Future<OpenBills> store([int shop = 1]) async =>
     OpenBills.load(shop, prefs: await SharedPreferences.getInstance());
 
 void main() {
+  signOutClearingTests();
   setUp(() => SharedPreferences.setMockInitialValues({}));
 
   test('starts with one empty bill; New bill is off while it is empty',
@@ -166,5 +167,44 @@ void main() {
     expect(second.lines.single.available, 3);
     s.remove(first.id);
     expect(s.heldElsewhere(second, 7), isEmpty);
+  });
+}
+
+void signOutClearingTests() {
+  group('Sign out clears the customer on open bills (DAS-229)', () {
+    test('name, phone, doctor, GSTIN, customer and label go; lines, price, discount, payment stay', () async {
+      SharedPreferences.setMockInitialValues({});
+      final open = await store(7);
+      final bill = open.current;
+      bill.lines.add(line('A'));
+      bill.details.addAll({
+        'buyer_name': 'Ravi',
+        'buyer_phone': '9876501234',
+        'buyer_gstin': '09AAAAA0000A1Z5',
+        'doctor': 'Dr Mehta',
+        'customer': {'id': 3, 'name': 'Ravi'},
+        'rx_id': 4,
+        'label': 'Ravi',
+        'payment': 'cash',
+        'discount_value': '5',
+      });
+      open.edited();
+      await OpenBills.clearCustomersOnDevice(7);
+      final again = await store(7);
+      final d = again.bills.single.details;
+      for (final k in OpenBills.customerDetailKeys) {
+        expect(d.containsKey(k), isFalse, reason: k);
+      }
+      expect(d['payment'], 'cash');
+      expect(d['discount_value'], '5');
+      expect(again.bills.single.lines, hasLength(1));
+      expect(again.bills.single.label, 'Bill 1');
+    });
+
+    test('another shop\'s bills and a shop with none are left alone', () async {
+      SharedPreferences.setMockInitialValues({});
+      await OpenBills.clearCustomersOnDevice(7);
+      expect((await SharedPreferences.getInstance()).getKeys(), isEmpty);
+    });
   });
 }
