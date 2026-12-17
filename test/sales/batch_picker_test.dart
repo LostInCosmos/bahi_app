@@ -8,7 +8,6 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import 'package:gst_bill_app/core/api/api_client.dart';
 import 'package:gst_bill_app/features/inventory/data/product_catalog.dart';
-import 'package:gst_bill_app/features/sales/presentation/sale_review_screen.dart';
 import 'package:gst_bill_app/features/sales/presentation/sales_screen.dart';
 
 /// DAS-111: the sale screen's batch picker. The price is GST-inclusive and
@@ -59,7 +58,9 @@ void main() {
     await tester.pumpWidget(const MaterialApp(home: Scaffold(body: SalesScreen())));
     await ProductCatalog.instance.refresh();
     await tester.pumpAndSettle();
-    await tester.tap(find.byIcon(Icons.add_circle_outline));
+    await tester.tap(find.byKey(const ValueKey('bill-add-item')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.widgetWithText(ListTile, 'Paracetamol 500mg'));
     await tester.pumpAndSettle();
   }
 
@@ -100,7 +101,7 @@ void main() {
       await tester.tap(find.text('Add'));
       await tester.pumpAndSettle();
       expect(find.text('Enter a price above ₹0'), findsOneWidget);
-      expect(find.byType(SaleReviewScreen), findsNothing);
+      expect(find.text('No items yet'), findsOneWidget, reason: 'nothing was added to the bill');
     }, () => _server());
   });
 

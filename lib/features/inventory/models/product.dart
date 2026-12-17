@@ -193,6 +193,19 @@ class StockEdit {
 
 /// GET /inventory/products/{id} — batches already arrive FEFO-sorted
 /// (soonest expiry first) from the backend.
+/// A discount the shop asked to be remembered for a medicine (DAS-229): the
+/// server's `{type: "percentage"|"amount", value}`.
+class SavedDiscount {
+  final String type;
+  final double value;
+  const SavedDiscount(this.type, this.value);
+
+  factory SavedDiscount.fromJson(Map<String, dynamic> json) =>
+      SavedDiscount(json.strReq('type'), json.dblReq('value'));
+
+  Map<String, dynamic> toJson() => {'type': type, 'value': value};
+}
+
 class ProductDetail {
   final int id;
   final String name;
@@ -211,6 +224,14 @@ class ProductDetail {
   /// The drug schedule, `H`, `H1` or `X`; null when not tagged (DAS-183).
   final String? schedule;
 
+  /// What the shop asked to be remembered for this medicine (DAS-229): the
+  /// price a batch with no MRP starts from, and a discount that always
+  /// prefills. [masterMrp] is the master list's latest MRP, a hint only,
+  /// never put in the price. All null from a server that has none of it.
+  final double? savedMrp;
+  final SavedDiscount? savedDiscount;
+  final double? masterMrp;
+
   ProductDetail({
     required this.id,
     required this.name,
@@ -221,6 +242,9 @@ class ProductDetail {
     this.loose = LooseStock.none,
     this.stockEdits,
     this.schedule,
+    this.savedMrp,
+    this.savedDiscount,
+    this.masterMrp,
   });
 
   bool get canEditStock => stockEdits != null;
@@ -230,6 +254,22 @@ class ProductDetail {
 
   /// The same product under another schedule (null: none).
   ProductDetail withSchedule(String? to) => _copy(schedule: to, clearSchedule: to == null);
+
+  /// The same product holding what the shop just saved (or cleared) for it.
+  ProductDetail withSaved({double? mrp, SavedDiscount? discount}) => ProductDetail(
+        id: id,
+        name: name,
+        hsnCode: hsnCode,
+        pack: pack,
+        totalQuantity: totalQuantity,
+        batches: batches,
+        loose: loose,
+        stockEdits: stockEdits,
+        schedule: schedule,
+        savedMrp: mrp,
+        savedDiscount: discount,
+        masterMrp: masterMrp,
+      );
 
   ProductDetail _copy({List<ProductBatchInfo>? batches, String? schedule, bool clearSchedule = false}) => ProductDetail(
         id: id,
@@ -241,6 +281,9 @@ class ProductDetail {
         loose: loose,
         stockEdits: stockEdits,
         schedule: clearSchedule ? null : schedule ?? this.schedule,
+        savedMrp: savedMrp,
+        savedDiscount: savedDiscount,
+        masterMrp: masterMrp,
       );
 
   factory ProductDetail.fromJson(Map<String, dynamic> json) => ProductDetail(
@@ -253,5 +296,8 @@ class ProductDetail {
         schedule: json.str('schedule'),
         loose: LooseStock.fromJson(json),
         stockEdits: json.containsKey('stock_edits') ? json.listOf('stock_edits', StockEdit.fromJson) : null,
+        savedMrp: json.dbl('saved_mrp'),
+        savedDiscount: json.objOf('saved_discount', SavedDiscount.fromJson),
+        masterMrp: json.dbl('master_mrp'),
       );
 }

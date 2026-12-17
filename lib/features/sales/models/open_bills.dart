@@ -45,7 +45,8 @@ class OpenBill {
   final DateTime startedAt;
   DateTime touchedAt;
 
-  String get customer => ('${details['buyer_name'] ?? ''}').trim();
+  /// Who the bill is for, as the tab shows it (`label` is written by the form).
+  String get customer => ('${details['label'] ?? ''}').trim();
   String get label => customer.isNotEmpty ? customer : 'Bill $number';
   bool get isEmpty => lines.isEmpty && customer.isEmpty;
   double get total => lines.fold(0.0, (s, l) => s + l.lineAmount);
@@ -227,6 +228,43 @@ class OpenBills extends ChangeNotifier {
     _changed(touch: false);
   }
 
+  /// The other open bills that hold this batch, with how much each has: what
+  /// the shopkeeper is told so two bills do not quietly sell the same stock
+  /// (no reservation: DAS-111 lets a sale go beyond stock; this only informs).
+  List<({String label, double qty})> heldElsewhere(OpenBill except, int batchId) => [
+        for (final b in bills)
+          if (b.id != except.id)
+            for (final l in b.lines)
+              if (l.productBatchId == batchId) (label: b.label, qty: l.qty),
+      ];
+
+  /// A bill was saved: what it sold comes off the stock the other open bills
+  /// remember for the same batches, so their notes are right at once.
+  void applySale(OpenBill saved) {
+    for (final b in bills) {
+      if (b.id == saved.id) continue;
+      for (var i = 0; i < b.lines.length; i++) {
+        final l = b.lines[i];
+        final a = l.available;
+        if (a == null) continue;
+        final sold = saved.lines.where((s) => s.productBatchId == l.productBatchId).fold(0.0, (x, s) => x + s.qty);
+        if (sold > 0) {
+          b.lines[i] = l.edited(qty: l.qty, rate: l.rate, discount: l.discount, available: a - sold < 0 ? 0 : a - sold);
+        }
+      }
+    }
+    _changed(touch: false);
+  }
+
+  /// After a send: if the key was ended the server answered, so nothing is
+  /// outstanding; if not (timeout, dropped), the send stays unanswered.
+  void settle(OpenBill b) {
+    if (b.key.fingerprint == null) {
+      b.sentAt = null;
+    }
+    _changed(touch: false);
+  }
+
   void markSent(OpenBill b, DateTime now) {
     b.sentAt = now;
     _changed(touch: false);
@@ -277,8 +315,9 @@ class OpenBills extends ChangeNotifier {
   }
 
   void _changed({bool touch = true}) {
-    if (touch && bills.any((b) => b.id == currentId))
+    if (touch && bills.any((b) => b.id == currentId)) {
       current.touchedAt = DateTime.now();
+    }
     _prefs.setString(
       _storageKey,
       jsonEncode({

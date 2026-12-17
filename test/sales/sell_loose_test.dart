@@ -82,6 +82,8 @@ void main() {
     await tester.pumpWidget(const MaterialApp(home: Scaffold(body: SalesScreen())));
     await ProductCatalog.instance.refresh();
     await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('bill-add-item')));
+    await tester.pumpAndSettle();
     await tester.tap(find.byIcon(Icons.add_circle_outline));
     await tester.pumpAndSettle();
   }
@@ -90,10 +92,6 @@ void main() {
   /// cart button, and open the cart.
   Future<void> addAndOpenCart(WidgetTester tester) async {
     await tester.tap(find.widgetWithText(FilledButton, 'Add'));
-    await tester.pumpAndSettle();
-    tester.state<ScaffoldMessengerState>(find.byType(ScaffoldMessenger)).removeCurrentSnackBar();
-    await tester.pumpAndSettle();
-    await tester.tap(find.textContaining('View cart'));
     await tester.pumpAndSettle();
   }
 

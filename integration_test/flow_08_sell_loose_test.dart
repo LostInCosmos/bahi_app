@@ -21,6 +21,7 @@ void main() {
     await steps.shot('inventory-strip-before');
 
     await openTab($, 'Sell');
+    await $('Add item').tap();
     await field($, 'Search a medicine to add').enterText('PARACETAMOL 650');
     await $(ListTile).containing(_strip).$(IconButton).tap();
     await $('Available: $tabletsBefore tablets').waitUntilVisible();
@@ -30,18 +31,18 @@ void main() {
     await steps.shot('strip-tablets');
     await $('Add').tap();
 
+    await $('Add item').tap();
     await field($, 'Search a medicine to add').enterText('BECOSULES');
     await $(ListTile).containing(_bottle).$(IconButton).tap();
     await $("Sold whole only, at the pack's MRP").waitUntilVisible();
     await steps.shot('bottle-whole');
     await $('Add').tap();
 
-    await $(find.textContaining('View cart')).tap();
-    await $('Review sale').waitUntilVisible();
     await $('$_strip × 20 tablets').waitUntilVisible();
     await $('$_bottle × 1 pc').waitUntilVisible();
     await steps.shot('review');
     await $('Complete sale').tap();
+    await $('View receipt').tap();
     await $('Sale complete').waitUntilVisible(timeout: const Duration(seconds: 30));
     await $(find.textContaining('× 20 tablets')).waitUntilVisible();
     await steps.shot('receipt');

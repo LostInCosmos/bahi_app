@@ -61,6 +61,7 @@ void main() {
         .waitUntilVisible(timeout: const Duration(seconds: 90));
     await steps.shot('review-with-rx');
     await $('Complete sale').scrollTo().tap();
+    await $('View receipt').tap();
     await $('Sale complete')
         .waitUntilVisible(timeout: const Duration(seconds: 30));
     await steps.shot('receipt');
@@ -80,6 +81,7 @@ void main() {
     await $(const ValueKey('sale-customer-label')).waitUntilVisible();
     await steps.shot('review-card-new-customer');
     await $('Complete sale').scrollTo().tap();
+    await $('View receipt').tap();
     await $('Sale complete')
         .waitUntilVisible(timeout: const Duration(seconds: 30));
     await $('New sale').tap();

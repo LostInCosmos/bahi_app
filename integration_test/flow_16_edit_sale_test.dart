@@ -10,12 +10,13 @@ void main() {
     await signIn($);
 
     await openTab($, 'Sell');
+    await $('Add item').tap();
     await field($, 'Search a medicine to add').enterText(E2E.productSearch);
     await $(ListTile).containing(E2E.product).$(IconButton).tap();
     await field($, 'Units').enterText('2');
     await $('Add').tap();
-    await $(find.textContaining('View cart')).tap();
     await $('Complete sale').tap();
+    await $('View receipt').tap();
     await $('Sale complete').waitUntilVisible(timeout: const Duration(seconds: 30));
     await $(find.textContaining('× 2 pcs')).waitUntilVisible();
     await steps.shot('receipt-before');

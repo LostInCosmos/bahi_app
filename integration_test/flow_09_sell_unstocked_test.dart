@@ -17,6 +17,7 @@ void main() {
     await signIn($);
 
     await openTab($, 'Sell');
+    await $('Add item').tap();
     await field($, 'Search a medicine to add').enterText(_item);
     await $('No products found').waitUntilVisible();
     await steps.shot('not-found');
@@ -33,12 +34,11 @@ void main() {
     await steps.shot('picker-zero-stock');
     await $('Add').tap();
     await hideKeyboard($);
-    await $(find.textContaining('View cart')).tap();
-    await $('Review sale').waitUntilVisible();
     await $(find.textContaining('$_item × 1')).waitUntilVisible();
     await $(find.textContaining('None in inventory')).waitUntilVisible();
     await steps.shot('review-none-in-inventory');
     await $('Complete sale').tap();
+    await $('View receipt').tap();
     await $('Sale complete').waitUntilVisible(timeout: const Duration(seconds: 30));
     await $(find.textContaining('$_item × 1')).waitUntilVisible();
     // The receipt's buttons appear with its last paint; without this the

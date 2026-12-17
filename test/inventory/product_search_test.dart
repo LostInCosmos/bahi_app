@@ -2,6 +2,7 @@ import 'dart:convert';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 
@@ -236,11 +237,14 @@ void main() {
 
   testWidgets('Sale screen: typing "para" narrows the list on every letter', (tester) async {
     final shop = _Shop();
+    SharedPreferences.setMockInitialValues({});
     ApiClient.instance.token = 'sale';
     final key = GlobalKey<SalesScreenState>();
     await http.runWithClient(() async {
       await tester.pumpWidget(MaterialApp(home: SalesScreen(key: key)));
       await key.currentState!.refresh();
+      await _settle(tester);
+      await tester.tap(find.byKey(const ValueKey('bill-add-item')));
       await _settle(tester);
       final field = find.byKey(const ValueKey('sale-search'));
       await tester.enterText(field, 'pa');

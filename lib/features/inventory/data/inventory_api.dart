@@ -32,6 +32,19 @@ extension InventoryApi on ApiClient {
   /// shows. It changes only this batch, and the purchase bill keeps what it
   /// printed. Throws ApiException: 422 `bad_mrp`, 404 for a batch that is gone
   /// (merged by our team, DAS-93) or another shop's.
+  /// Remembers the price and discount a shop billed this medicine at, to start
+  /// from next time (DAS-229). A null field clears that field. Throws
+  /// ApiException: 422 `bad_mrp` or `bad_discount`, 404 for a product that is
+  /// gone or another shop's.
+  Future<void> saveSaleDefaults(int productId, {double? mrp, SavedDiscount? discount}) async {
+    await putJson('/inventory/products/$productId/sale-defaults', {'mrp': mrp, 'discount': discount?.toJson()});
+  }
+
+  /// Forgets what was remembered for this medicine (204 with or without a row).
+  Future<void> clearSaleDefaults(int productId) async {
+    await delete('/inventory/products/$productId/sale-defaults');
+  }
+
   /// Sets a product's drug schedule, `H`, `H1` or `X`, or clears it with
   /// null (DAS-183). Returns what the server now holds.
   Future<String?> setProductSchedule(int productId, String? schedule) async {

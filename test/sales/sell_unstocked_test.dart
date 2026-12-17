@@ -101,6 +101,8 @@ void main() {
         await tester.pumpWidget(const MaterialApp(home: Scaffold(body: SalesScreen())));
         await ProductCatalog.instance.refresh();
         await tester.pumpAndSettle();
+        await tester.tap(find.byKey(const ValueKey('bill-add-item')));
+        await tester.pumpAndSettle();
         await body();
       }, () => server.client);
 
@@ -145,10 +147,6 @@ void main() {
       expect(find.text('Available: 0'), findsOneWidget);
       expect(find.widgetWithText(TextField, '90.00'), findsOneWidget);
       await tester.tap(find.widgetWithText(FilledButton, 'Add'));
-      await tester.pumpAndSettle();
-      tester.state<ScaffoldMessengerState>(find.byType(ScaffoldMessenger)).removeCurrentSnackBar();
-      await tester.pumpAndSettle();
-      await tester.tap(find.textContaining('View cart'));
       await tester.pumpAndSettle();
       expect(find.byType(SaleReviewScreen), findsOneWidget);
       expect(find.textContaining('ZINCOVIT DROPS × 1'), findsOneWidget); // "× 1 pc" once DAS-170 is in

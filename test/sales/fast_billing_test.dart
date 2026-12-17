@@ -83,6 +83,8 @@ void main() {
     await tester.pumpWidget(const MaterialApp(home: Scaffold(body: SalesScreen())));
     await ProductCatalog.instance.refresh();
     await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('bill-add-item')));
+    await tester.pumpAndSettle();
   }
 
   Finder plusOf(String name) =>
@@ -116,11 +118,10 @@ void main() {
       await tester.tap(find.widgetWithText(FilledButton, 'Add'));
       await tester.pumpAndSettle();
 
-      final search = tester.widget<TextField>(find.byKey(const ValueKey('sale-search')));
-      expect(search.controller!.text, isEmpty);
-      expect(search.focusNode!.hasFocus, isTrue);
-      expect(find.text('Added Paracetamol 500mg'), findsOneWidget);
-      expect(find.text('View cart · 1 item'), findsOneWidget);
+      // The card closes and the line is on the bill (DAS-229).
+      expect(find.byKey(const ValueKey('sale-search')), findsNothing);
+      expect(find.text('No items yet'), findsNothing);
+      expect(find.textContaining('Paracetamol 500mg × '), findsOneWidget);
     }, () => server.client);
   });
 
@@ -132,7 +133,7 @@ void main() {
       await tester.pump(const Duration(milliseconds: 300));
       expect(find.text('Paracetamol 500mg'), findsWidgets, reason: 'its name shows while its batches load');
       // Closed before its batches arrive, and the next medicine opened.
-      Navigator.of(tester.element(find.byType(BottomSheet))).pop();
+      await tester.tap(find.byKey(const ValueKey('add-card-back')));
       await tester.pump(const Duration(milliseconds: 300));
       await tester.tap(plusOf('Pantoprazole 40mg'));
       await tester.pump(const Duration(milliseconds: 300));
@@ -162,7 +163,7 @@ void main() {
       await start(tester);
       await tester.tap(plusOf('Paracetamol 500mg'));
       await tester.pumpAndSettle();
-      Navigator.of(tester.element(find.byType(BottomSheet))).pop();
+      await tester.tap(find.byKey(const ValueKey('add-card-back')));
       await tester.pumpAndSettle();
       expect(server.detailAsks, [1]);
 

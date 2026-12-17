@@ -43,7 +43,7 @@ void main() {
     expect(plain.keyFor('one item'), isNot(plain.keyFor('two items')));
   });
 
-  testWidgets('Back and again, or an edited cart, is the same key; an emptied cart is not', (tester) async {
+  testWidgets('switching bills and back, or an edited bill, is the same key; another bill has its own', (tester) async {
     tester.view.physicalSize = const Size(390 * 2, 1400 * 2);
     tester.view.devicePixelRatio = 2;
     addTearDown(tester.view.reset);
@@ -56,17 +56,13 @@ void main() {
     }
 
     Future<void> add() async {
+      await tap(find.byKey(const ValueKey('bill-add-item')));
       await tap(find.descendant(
           of: find.widgetWithText(Card, 'Paracetamol 500mg'), matching: find.byIcon(Icons.add_circle_outline)));
       await tap(find.widgetWithText(FilledButton, 'Add'));
-      await tester.pump(const Duration(seconds: 5)); // "Added …" leaves the cart button
-      await tester.pumpAndSettle();
     }
 
-    Future<void> completeFromCart() async {
-      await tap(find.textContaining('View cart'));
-      await tap(find.text('Complete sale'));
-    }
+    Future<void> complete() => tap(find.text('Complete sale'));
 
     await http.runWithClient(() async {
       await tester.pumpWidget(const MaterialApp(home: Scaffold(body: SalesScreen())));
@@ -74,30 +70,26 @@ void main() {
       await tester.pumpAndSettle();
 
       await add();
-      await completeFromCart();
-      await tester.pageBack();
-      await tester.pumpAndSettle();
-      await completeFromCart();
-      expect(keys[1], keys[0], reason: 'the screen closed, the sale did not change');
+      await complete();
+      await tap(find.byKey(const ValueKey('new-bill')));
+      await tap(find.text('Bill 1'));
+      await complete();
+      expect(keys[1], keys[0], reason: 'the other tab was shown, the sale did not change');
 
-      await tester.pageBack();
-      await tester.pumpAndSettle();
       await add();
       answer = 'reused';
-      await completeFromCart();
-      expect(keys[2], keys[0], reason: 'an edited cart still asks under the unanswered key');
+      await complete();
+      expect(keys[2], keys[0], reason: 'an edited bill still asks under the unanswered key');
       expect(find.text('This sale may already be saved. Check Sales history before saving again.'), findsOneWidget);
 
       answer = 'lost';
-      await tap(find.text('Complete sale'));
+      await complete();
       expect(keys[3], isNot(keys[0]), reason: 'the server answered, so this is a new attempt');
 
-      await tap(find.byTooltip('Remove').first);
-      await tap(find.byTooltip('Remove').first); // empties the cart and closes the screen
-      expect(find.textContaining('View cart'), findsNothing);
+      await tap(find.byKey(const ValueKey('new-bill')));
       await add();
-      await completeFromCart();
-      expect(keys[4], isNot(keys[3]), reason: 'another cart never reuses a stored key');
+      await complete();
+      expect(keys[4], isNot(keys[3]), reason: 'another bill never reuses a stored key');
     }, () => MockClient((req) async {
           final path = req.url.path;
           if (path == '/inventory/products') {

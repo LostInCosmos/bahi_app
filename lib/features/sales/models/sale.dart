@@ -83,7 +83,7 @@ class CartEntry {
   });
 
   /// The same line with what the shopkeeper changed on the review screen.
-  CartEntry edited({required double qty, required double rate, Discount? discount}) => CartEntry(
+  CartEntry edited({required double qty, required double rate, Discount? discount, double? available}) => CartEntry(
         productBatchId: productBatchId,
         productName: productName,
         batchNo: batchNo,
@@ -91,7 +91,7 @@ class CartEntry {
         rate: rate,
         gstPct: gstPct,
         discount: discount,
-        available: available,
+        available: available ?? this.available,
         loose: loose,
         unitKind: unitKind,
         pack: pack,

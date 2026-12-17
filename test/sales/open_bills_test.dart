@@ -36,7 +36,7 @@ void main() {
     final s = await store();
     s.current.lines
         .add(line('A', qty: 2, d: const Discount(DiscountKind.percentage, 5)));
-    s.current.details['buyer_name'] = 'Ravi';
+    s.current.details['label'] = 'Ravi';
     final key = s.current.key.keyFor('body');
     s.markSent(s.current, DateTime(2026, 12, 17, 10));
     final again = await store();
@@ -129,7 +129,7 @@ void main() {
       () async {
     final s = await store();
     s.current.lines.add(line('Paracetamol'));
-    s.current.details['buyer_name'] = 'Ravi';
+    s.current.details['label'] = 'Ravi';
     s.edited();
     final old = s.add()!;
     old.lines.add(line('Cetirizine'));
@@ -147,5 +147,24 @@ void main() {
     final s = await store();
     expect(s.bills.length, 1);
     expect(s.current.isEmpty, isTrue);
+  });
+
+  test('another bill holding the same batch is named; a saved bill takes its quantity off the others', () async {
+    final s = await store();
+    final first = s.current;
+    first.lines.add(CartEntry(
+        productBatchId: 7, productName: 'A', qty: 5, rate: 10, gstPct: 12, available: 8));
+    s.edited();
+    final second = s.add()!;
+    second.lines.add(CartEntry(
+        productBatchId: 7, productName: 'A', qty: 5, rate: 10, gstPct: 12, available: 8));
+    s.edited();
+    expect(s.heldElsewhere(second, 7).single.label, 'Bill 1');
+    expect(s.heldElsewhere(second, 7).single.qty, 5);
+    expect(s.heldElsewhere(second, 9), isEmpty);
+    s.applySale(first);
+    expect(second.lines.single.available, 3);
+    s.remove(first.id);
+    expect(s.heldElsewhere(second, 7), isEmpty);
   });
 }

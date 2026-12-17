@@ -175,9 +175,9 @@ Future<void> searchCustomers(PatrolIntegrationTester $, String text) async {
 /// Adds the seeded medicine to the cart (qty [units]) and opens the review screen.
 Future<void> cartToReview(PatrolIntegrationTester $, {String units = '1'}) async {
   await openTab($, 'Sell');
+  await $('Add item').tap();
   await field($, 'Search a medicine to add').enterText(E2E.productSearch);
   await $(ListTile).containing(E2E.product).$(IconButton).tap();
   await field($, 'Units').enterText(units);
   await $('Add').tap();
-  await $(find.textContaining('View cart')).tap();
 }

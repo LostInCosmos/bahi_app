@@ -13,10 +13,9 @@ import '../../../core/utils/snack.dart';
 import '../../../core/widgets/busy_button.dart';
 import '../../../core/widgets/confirm_dialog.dart';
 import '../../../core/widgets/inline_message.dart';
-import '../../../core/widgets/floating_header_list.dart';
+import '../../inventory/data/inventory_api.dart';
 import '../../inventory/data/product_catalog.dart';
 import '../../inventory/models/product.dart';
-import '../../inventory/widgets/new_product_form.dart';
 import '../../inventory/widgets/product_name.dart';
 import '../../voice/data/voice_api.dart';
 import '../../voice/models/voice.dart';
@@ -26,9 +25,12 @@ import '../models/sale.dart';
 import '../models/sale_totals.dart';
 import '../widgets/discount_field.dart';
 import '../widgets/stock_note.dart';
-import '../../../core/api/idempotency.dart';
 import 'sale_receipt_screen.dart';
 import 'sale_review_screen.dart';
+import '../models/open_bills.dart';
+import '../widgets/add_item_card.dart';
+import '../widgets/all_bills_card.dart';
+import '../widgets/bill_tabs.dart';
 
 /// One submitted-but-not-yet-opened voice note, tracked here rather than on
 /// VoiceSaleScreen itself so the owner can record a second note immediately
@@ -54,25 +56,18 @@ class SalesScreen extends StatefulWidget {
 }
 
 class SalesScreenState extends State<SalesScreen> with TabScreen {
-  final _searchController = TextEditingController();
-  final _searchFocus = FocusNode();
   final _catalog = ProductCatalog.instance;
-  Timer? _prefetchTimer;
+  OpenBills? _bills;
 
-  /// What is typed, searched on the phone as each letter is typed (DAS-94) —
-  /// the same list and the same match as the Inventory tab.
-  String _query = '';
-  final List<CartEntry> _cart = [];
-
-  /// The cart's own key, not the review screen's: Back and Complete sale again
-  /// is still the same sale. A new one only when the cart empties (DAS-225).
-  IdempotencyKey _cartKey = IdempotencyKey(keptAcrossEdits: true);
+  /// The bill whose save is in flight (its tab says so).
+  String? _savingId;
   final List<_VoiceJobItem> _voiceJobs = [];
 
   @override
   void initState() {
     super.initState();
     _catalog.addListener(_onCatalog);
+    unawaited(_loadBills());
     // No _search() here deliberately — see the same note in
     // purchases_screen.dart: HomeScreen's tab switcher calls refresh() the
     // first (and every) time this tab is actually selected, so every tab
@@ -82,12 +77,18 @@ class SalesScreenState extends State<SalesScreen> with TabScreen {
     _restoreVoiceJobs();
   }
 
+  /// The shop's open bills, from the phone's storage (DAS-229).
+  Future<void> _loadBills() async {
+    final store = await OpenBills.load(ApiClient.instance.tenantId ?? 0);
+    if (!mounted) return;
+    store.addListener(_onCatalog);
+    setState(() => _bills = store);
+  }
+
   @override
   void dispose() {
     _catalog.removeListener(_onCatalog);
-    _prefetchTimer?.cancel();
-    _searchController.dispose();
-    _searchFocus.dispose();
+    _bills?.removeListener(_onCatalog);
     super.dispose();
   }
 
@@ -112,7 +113,10 @@ class SalesScreenState extends State<SalesScreen> with TabScreen {
     // already holds the full state (including the completed order once
     // done), so restore just re-polls; a "failed" job is already shown and
     // dismissible, not worth restoring as a stale chip.
-    final ids = _voiceJobs.where((j) => j.status != _VoiceJobStatus.failed).map((j) => j.jobId).toList();
+    final ids = _voiceJobs
+        .where((j) => j.status != _VoiceJobStatus.failed)
+        .map((j) => j.jobId)
+        .toList();
     final prefs = await SharedPreferences.getInstance();
     if (ids.isEmpty) {
       await prefs.remove(key);
@@ -150,70 +154,59 @@ class SalesScreenState extends State<SalesScreen> with TabScreen {
   @override
   Future<void> refresh() => _catalog.refresh();
 
-  /// As the search is typed, the batches of the top few matches are loaded
-  /// in the background, so the one tapped opens at once. Waits for a pause
-  /// in typing, and for two letters, so a whole word costs a few requests.
-  void _onQuery(String typed) {
-    setState(() => _query = typed);
-    _prefetchTimer?.cancel();
-    if (typed.trim().length < 2) return;
-    _prefetchTimer = Timer(const Duration(milliseconds: 300), () {
-      final matches = _catalog.index?.match(_query) ?? const <ProductSummary>[];
-      _catalog.prefetchDetails(matches.take(ProductCatalog.prefetchCount).map((p) => p.id));
-    });
+  Future<void> _addItem() async {
+    final store = _bills;
+    if (store == null) return;
+    final bill = store.current;
+    final entry = await showAddItemCard(context);
+    if (entry == null || !mounted) return;
+    setState(() => bill.lines.add(entry));
+    store.edited();
   }
 
-  void _clearSearch() {
-    _prefetchTimer?.cancel();
-    _searchController.clear();
-    setState(() => _query = '');
-  }
-
-  /// The item is not in the shop's list at all (DAS-172): create it with
-  /// its name, MRP and GST at 0 stock, then open its batch picker so it is
-  /// billed at once; the sale goes through as an oversell (DAS-111) and the
-  /// stock stays at 0. Our team fills in the rest after checking it.
-  Future<void> _addNewProduct() async {
-    final created = await showNewProductSheet(context, initialName: _query.trim(), source: 'sale');
-    if (created == null || !mounted) return;
-    _clearSearch();
-    _openPicker(created.product);
-  }
-
-  void _openPicker(ProductSummary p) {
-    showModalBottomSheet(
-      context: context,
-      isScrollControlled: true,
-      builder: (ctx) => BatchPickerSheet(
-        product: p,
-        onAdd: (entry) {
-          setState(() => _cart.add(entry));
-          Navigator.of(ctx).pop();
-          // Ready for the next medicine: an empty search with the keyboard up.
-          _clearSearch();
-          _searchFocus.requestFocus();
-          context.say('Added ${entry.productName}');
-        },
-      ),
-    );
-  }
-
-  Future<void> _openReview() async {
-    final saleId = await Navigator.of(context).push<int>(
-      MaterialPageRoute(builder: (_) => SaleReviewScreen(cart: _cart, saleKey: _cartKey)),
-    );
-    // The review screen mutates `_cart` in place (removals, edits), so always
-    // rebuild to reflect that even when the sale wasn't completed.
-    if (!mounted) return;
-    setState(() {
-      if (saleId != null) _cart.clear();
-      if (_cart.isEmpty) _cartKey = IdempotencyKey(keptAcrossEdits: true);
-    });
-    if (saleId == null || !mounted) return;
+  /// A bill was saved: it leaves the open bills, the stock is fetched again,
+  /// and the shopkeeper is told what happened (DAS-229).
+  void _onSaved(OpenBill bill, int saleId, List<String> oversold) {
+    final store = _bills;
+    if (store == null) return;
+    final name = bill.label;
+    store.applySale(bill);
+    store.remove(bill.id);
     unawaited(refresh());
-    await Navigator.of(context).push(
-      MaterialPageRoute(builder: (_) => SaleReceiptScreen(saleId: saleId)),
+    if (!mounted) return;
+    context.say(
+      oversold.isEmpty
+          ? '$name saved'
+          : '$name saved. ${oversold.join(', ')} went beyond stock; stock is now 0.',
+      action: SnackBarAction(
+        label: 'View receipt',
+        onPressed: () => Navigator.of(context).push(MaterialPageRoute(
+            builder: (_) => SaleReceiptScreen(saleId: saleId))),
+      ),
+      duration: const Duration(seconds: 6),
     );
+  }
+
+  Future<void> _discardCurrent() async {
+    final store = _bills;
+    if (store == null) return;
+    final b = store.current;
+    final ok = await showConfirmDialog(
+      context,
+      title: 'Discard this bill?',
+      message:
+          '${b.label} · ${plural(b.lines.length, 'item')} · ${rupees(b.total)} will be removed. Nothing has been saved.',
+      confirmLabel: 'Discard',
+      cancelLabel: 'Keep it',
+      destructive: true,
+    );
+    if (ok && mounted) store.remove(b.id);
+  }
+
+  Future<void> _showAllBills() async {
+    final store = _bills;
+    if (store == null) return;
+    await showAllBillsCard(context, store);
   }
 
   /// Voice sale is a second entry point into the same sell flow — record a
@@ -243,7 +236,8 @@ class SalesScreenState extends State<SalesScreen> with TabScreen {
       // decides — and a dropped connection is only ever "ask again", for as
       // long as this screen is open. A restart picks the note up again.
       final job = await pollUntilTerminal<VoiceOrderJob>(
-        fetch: () => ApiClient.instance.getVoiceOrderJob(item.jobId, wait: true),
+        fetch: () =>
+            ApiClient.instance.getVoiceOrderJob(item.jobId, wait: true),
         isTerminal: (j) => j.isTerminal,
         transientFailures: null,
         stillWanted: () => mounted,
@@ -259,7 +253,8 @@ class SalesScreenState extends State<SalesScreen> with TabScreen {
       } else {
         setState(() {
           item.status = _VoiceJobStatus.failed;
-          item.errorMessage = job.errorMessage ?? 'Could not process that recording.';
+          item.errorMessage =
+              job.errorMessage ?? 'Could not process that recording.';
         });
         unawaited(_persistVoiceJobs());
       }
@@ -269,8 +264,9 @@ class SalesScreenState extends State<SalesScreen> with TabScreen {
       if (!mounted) return;
       setState(() {
         item.status = _VoiceJobStatus.failed;
-        item.errorMessage =
-            e is ApiException ? 'Could not get that voice note: ${e.message}' : 'Could not get that voice note.';
+        item.errorMessage = e is ApiException
+            ? 'Could not get that voice note: ${e.message}'
+            : 'Could not get that voice note.';
       });
       unawaited(_persistVoiceJobs());
     }
@@ -285,7 +281,8 @@ class SalesScreenState extends State<SalesScreen> with TabScreen {
     final count = item.order?.itemCountHeard ?? 0;
     context.say(
       'Voice order ready — ${plural(count, 'item')} heard',
-      action: SnackBarAction(label: 'View', onPressed: () => _openVoiceJobResult(item)),
+      action: SnackBarAction(
+          label: 'View', onPressed: () => _openVoiceJobResult(item)),
       duration: const Duration(seconds: 6),
     );
   }
@@ -297,7 +294,9 @@ class SalesScreenState extends State<SalesScreen> with TabScreen {
     if (item.status == _VoiceJobStatus.failed) {
       // Reading the failure is dismissing it: a failed note is not worth a
       // second look, and the chip would otherwise sit there for ever.
-      await showMessageDialog(context, title: 'Voice note', message: item.errorMessage ?? 'Something went wrong.');
+      await showMessageDialog(context,
+          title: 'Voice note',
+          message: item.errorMessage ?? 'Something went wrong.');
       if (mounted) {
         setState(() => _voiceJobs.remove(item));
         unawaited(_persistVoiceJobs());
@@ -308,7 +307,8 @@ class SalesScreenState extends State<SalesScreen> with TabScreen {
     setState(() => _voiceJobs.remove(item));
     unawaited(_persistVoiceJobs());
     final result = await Navigator.of(context).push<String>(
-      MaterialPageRoute(builder: (_) => VoiceOrderReviewScreen(order: item.order!)),
+      MaterialPageRoute(
+          builder: (_) => VoiceOrderReviewScreen(order: item.order!)),
     );
     if (!mounted) return;
     unawaited(refresh());
@@ -317,122 +317,72 @@ class SalesScreenState extends State<SalesScreen> with TabScreen {
 
   @override
   Widget build(BuildContext context) {
-    final index = _catalog.index;
-    final products = index?.match(_query) ?? const <ProductSummary>[];
-    final failure = _catalog.lastError;
-    // The search floats (FloatingHeaderList).
-    final floating = <Widget>[
-      TextField(
-        key: const ValueKey('sale-search'),
-        controller: _searchController,
-        focusNode: _searchFocus,
-        onChanged: _onQuery,
-        decoration: InputDecoration(
-          labelText: 'Search a medicine to add',
-          suffixIcon: _query.isEmpty
-              ? const Icon(Icons.search)
-              : IconButton(
-                  icon: const Icon(Icons.close),
-                  tooltip: 'Clear search',
-                  onPressed: _clearSearch,
-                ),
-        ),
-        textInputAction: TextInputAction.search,
-      ),
-      const SizedBox(height: Spacing.m),
-    ];
-    final header = <Widget>[
-      if (_voiceJobs.isNotEmpty) ...[
-        _buildVoiceJobsStrip(context),
-        const SizedBox(height: Spacing.m),
-      ],
-      if (failure != null)
-        ErrorText('Could not load medicines: $failure', padding: const EdgeInsets.only(bottom: Spacing.m)),
-      if (index == null && _catalog.isLoading)
-        const Padding(
-          padding: EdgeInsets.only(top: Spacing.xxl),
-          child: Center(child: CircularProgressIndicator()),
-        ),
-      if (products.isEmpty && index != null)
-        const Padding(
-          padding: EdgeInsets.only(top: Spacing.xxl),
-          child: Center(child: Text('No products found')),
-        ),
-    ];
-    // After the matches: an item the shop does not have yet (DAS-172).
-    final footer = <Widget>[
-      if (_query.trim().isNotEmpty && index != null)
-        Padding(
-          padding: const EdgeInsets.only(top: Spacing.s),
-          child: Center(
-            child: TextButton.icon(
-              key: const ValueKey('sale-add-new-product'),
-              onPressed: _addNewProduct,
-              icon: const Icon(Icons.add_circle_outline, size: 18),
-              label: const Text("Can't find it? Add as new product"),
-            ),
-          ),
-        ),
-    ];
+    final store = _bills;
+    if (store == null) {
+      return const Scaffold(body: Center(child: CircularProgressIndicator()));
+    }
+    final current = store.current;
     return Scaffold(
-      body: RefreshIndicator(
-        onRefresh: refresh,
-        // Built as they scroll into view — see InventoryScreen.
-        child: FloatingHeaderList(
-          floating: floating,
-          padding: const EdgeInsets.fromLTRB(Spacing.l, Spacing.l, Spacing.l, 90),
-          itemCount: header.length + products.length + footer.length,
-          itemBuilder: (context, i) {
-            if (i < header.length) return header[i];
-            if (i >= header.length + products.length) return footer[i - header.length - products.length];
-            final p = products[i - header.length];
-            return Card(
-              child: ListTile(
-                title: ProductName(p.name, qualifier: index?.qualifier(p.id)),
-                subtitle: Text('${p.loose.stock(p.quantityOnHand)} in stock'),
-                // The finger is down: start loading its batches now, not when
-                // it lifts (already held: nothing is asked).
-                trailing: Listener(
-                  onPointerDown: (_) => _catalog.prefetchDetails([p.id]),
-                  child: IconButton(
-                    icon: const Icon(Icons.add_circle_outline),
-                    tooltip: 'Add to sale',
-                    // Opens with none in stock too: a sale may go beyond the stock,
-                    // with a note (DAS-111). Its batch picker still blocks expiry.
-                    onPressed: () => _openPicker(p),
-                  ),
-                ),
-              ),
-            );
-          },
-        ),
-      ),
-      floatingActionButton: Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.end,
-        children: [
-          // Hidden when the admin has voice off for this shop (DAS-112).
-          ValueListenableBuilder<bool>(
-            valueListenable: ApiClient.instance.voiceEnabledNotifier,
-            builder: (context, voiceOn, _) => voiceOn
-                ? FloatingActionButton(
-                    heroTag: 'voiceSaleFab',
-                    tooltip: 'Voice sale',
-                    onPressed: _openVoiceSale,
-                    child: const Icon(Icons.mic),
-                  )
-                : const SizedBox.shrink(),
-          ),
-          if (_cart.isNotEmpty) ...[
-            if (ApiClient.instance.voiceEnabledNotifier.value) const SizedBox(height: 12),
-            FloatingActionButton.extended(
-              heroTag: 'cartFab',
-              onPressed: _openReview,
-              icon: const Icon(Icons.shopping_cart),
-              label: Text('View cart · ${plural(_cart.length, 'item')}'),
+      body: Column(children: [
+        Row(children: [
+          const Spacer(),
+          if (!current.isEmpty)
+            PopupMenuButton<int>(
+              key: const ValueKey('bill-menu'),
+              onSelected: (_) => _discardCurrent(),
+              itemBuilder: (_) => const [
+                PopupMenuItem(value: 0, child: Text('Discard this bill'))
+              ],
             ),
-          ],
-        ],
+        ]),
+        BillTabs(
+          bills: store,
+          savingId: _savingId,
+          onNew: () => store.add(),
+          onAll: _showAllBills,
+        ),
+        if (_voiceJobs.isNotEmpty)
+          Padding(
+            padding:
+                const EdgeInsets.fromLTRB(Spacing.l, 0, Spacing.l, Spacing.s),
+            child: _buildVoiceJobsStrip(context),
+          ),
+        // Every open bill's page is kept, so a save that is still running
+        // finishes whichever tab is showing, and each bill keeps its scroll.
+        Expanded(
+          child: IndexedStack(
+            index: store.bills.indexWhere((b) => b.id == store.currentId),
+            children: [
+              for (final b in store.bills)
+                SaleReviewScreen(
+                  key: ValueKey('bill-${b.id}'),
+                  cart: b.lines,
+                  bill: b,
+                  bills: store,
+                  onAddItem: _addItem,
+                  onSaving: (saving) {
+                    if (mounted) {
+                      setState(() => _savingId = saving
+                          ? b.id
+                          : (_savingId == b.id ? null : _savingId));
+                    }
+                  },
+                  onSaved: (id, over) => _onSaved(b, id, over),
+                ),
+            ],
+          ),
+        ),
+      ]),
+      floatingActionButton: ValueListenableBuilder<bool>(
+        valueListenable: ApiClient.instance.voiceEnabledNotifier,
+        builder: (context, voiceOn, _) => voiceOn
+            ? FloatingActionButton(
+                heroTag: 'voiceSaleFab',
+                tooltip: 'Voice sale',
+                onPressed: _openVoiceSale,
+                child: const Icon(Icons.mic),
+              )
+            : const SizedBox.shrink(),
       ),
     );
   }
@@ -452,15 +402,29 @@ class SalesScreenState extends State<SalesScreen> with TabScreen {
         itemBuilder: (context, i) {
           final item = _voiceJobs[i];
           final (icon, label, color) = switch (item.status) {
-            _VoiceJobStatus.processing => (null, 'Voice note…', colors.secondaryContainer),
-            _VoiceJobStatus.ready => (Icons.check_circle, 'Voice note ready', colors.primaryContainer),
-            _VoiceJobStatus.failed => (Icons.error_outline, 'Voice note failed', colors.errorContainer),
+            _VoiceJobStatus.processing => (
+                null,
+                'Voice note…',
+                colors.secondaryContainer
+              ),
+            _VoiceJobStatus.ready => (
+                Icons.check_circle,
+                'Voice note ready',
+                colors.primaryContainer
+              ),
+            _VoiceJobStatus.failed => (
+                Icons.error_outline,
+                'Voice note failed',
+                colors.errorContainer
+              ),
           };
           return ActionChip(
             avatar: icon == null ? const ButtonSpinner() : Icon(icon, size: 18),
             label: Text(label),
             backgroundColor: color,
-            onPressed: item.status == _VoiceJobStatus.processing ? null : () => _openVoiceJobResult(item),
+            onPressed: item.status == _VoiceJobStatus.processing
+                ? null
+                : () => _openVoiceJobResult(item),
           );
         },
       ),
@@ -476,7 +440,8 @@ class BatchPickerSheet extends StatefulWidget {
   /// The product tapped: its name shows at once, before its batches arrive.
   final ProductSummary product;
   final void Function(CartEntry entry) onAdd;
-  const BatchPickerSheet({super.key, required this.product, required this.onAdd});
+  const BatchPickerSheet(
+      {super.key, required this.product, required this.onAdd});
 
   @override
   State<BatchPickerSheet> createState() => BatchPickerSheetState();
@@ -489,6 +454,13 @@ class BatchPickerSheetState extends State<BatchPickerSheet> {
   final Map<int, TextEditingController> _rateControllers = {};
   final Map<int, TextEditingController> _discountControllers = {};
   final Map<int, DiscountKind> _discountKinds = {};
+
+  /// The tick "Save price and discount for next time" per batch (DAS-229). It
+  /// starts on when a remembered value filled the card.
+  final Map<int, bool> _remember = {};
+
+  /// A remembered price or discount existed when the card opened.
+  bool _hadSaved = false;
 
   /// Batches whose Add was pressed with no usable price: only then does the
   /// empty price field turn red, so it is not an error before it is touched.
@@ -513,11 +485,23 @@ class BatchPickerSheetState extends State<BatchPickerSheet> {
       _qtyControllers[b.id] = TextEditingController(text: '1');
       // Sold by the tablet (DAS-160): a tablet's share of the MRP to start
       // from. The shop may change it; the MRP itself is sometimes corrected.
-      final price = b.loose.loose ? b.loose.unitMrp : b.mrp;
-      _rateControllers[b.id] = TextEditingController(text: price?.toStringAsFixed(2) ?? '');
-      _discountControllers[b.id] = TextEditingController();
-      _discountKinds[b.id] = DiscountKind.percentage;
+      // The batch's own MRP first (a printed MRP is the ceiling), then what
+      // the shop remembered for the medicine; the master list's MRP is only a
+      // hint and never goes in the price (DAS-229).
+      final usesSavedMrp = !b.loose.loose && b.mrp == null && detail.savedMrp != null;
+      final price = b.loose.loose ? b.loose.unitMrp : (b.mrp ?? detail.savedMrp);
+      _rateControllers[b.id] =
+          TextEditingController(text: price?.toStringAsFixed(2) ?? '');
+      // A remembered discount always prefills.
+      final saved = detail.savedDiscount;
+      _discountControllers[b.id] =
+          TextEditingController(text: saved == null ? '' : numText(saved.value));
+      _discountKinds[b.id] = saved?.type == 'amount'
+          ? DiscountKind.amount
+          : DiscountKind.percentage;
+      _remember[b.id] = saved != null || usesSavedMrp;
     }
+    _hadSaved = detail.savedMrp != null || detail.savedDiscount != null;
     _detail = detail;
     return true;
   }
@@ -525,13 +509,18 @@ class BatchPickerSheetState extends State<BatchPickerSheet> {
   Future<void> _load() async {
     if (_error != null) setState(() => _error = null);
     try {
-      final detail = await ProductCatalog.instance.loadDetail(widget.product.id);
+      final detail =
+          await ProductCatalog.instance.loadDetail(widget.product.id);
       if (!mounted) return;
-      if (!_adopt(detail)) return setState(() => _error = 'Could not load this medicine.');
+      if (!_adopt(detail)) {
+        return setState(() => _error = 'Could not load this medicine.');
+      }
       setState(() {});
     } on ApiException catch (e) {
       if (!mounted) return;
-      if (e.statusCode != 404) return setState(() => _error = 'Could not load product: $e');
+      if (e.statusCode != 404) {
+        return setState(() => _error = 'Could not load product: $e');
+      }
       // Merged into another product by our team (DAS-93): the list it was
       // picked from is out of date. Fetch it again and let them pick again.
       ProductCatalog.instance.noteMergedAway();
@@ -539,6 +528,33 @@ class BatchPickerSheetState extends State<BatchPickerSheet> {
       Navigator.of(context).pop();
     } catch (e) {
       if (mounted) setState(() => _error = 'Could not load product: $e');
+    }
+  }
+
+  /// Ticked: the shop's price and discount for this medicine are remembered;
+  /// unticked after a remembered value filled the card: forgotten (DAS-229).
+  /// The line is added first; a failure here only says so.
+  Future<void> _syncDefaults(ScaffoldMessengerState messenger,
+      {required bool remember, double? price, Discount? discount}) async {
+    final detail = _detail!;
+    if (!remember && !_hadSaved) return;
+    try {
+      if (remember) {
+        final saved = discount == null
+            ? null
+            : SavedDiscount(discount.kind.wire, discount.value);
+        await ApiClient.instance
+            .saveSaleDefaults(detail.id, mrp: price, discount: saved);
+        ProductCatalog.instance
+            .rememberDetail(detail.withSaved(mrp: price, discount: saved));
+      } else {
+        await ApiClient.instance.clearSaleDefaults(detail.id);
+        ProductCatalog.instance.rememberDetail(detail.withSaved());
+      }
+    } catch (_) {
+      messenger.showSnackBar(const SnackBar(
+          content:
+              Text('The bill line was added, but the price and discount were not saved for next time.')));
     }
   }
 
@@ -572,11 +588,14 @@ class BatchPickerSheetState extends State<BatchPickerSheet> {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   ProductName(widget.product.name,
-                      qualifier: ProductCatalog.instance.index?.qualifier(widget.product.id),
+                      qualifier: ProductCatalog.instance.index
+                          ?.qualifier(widget.product.id),
                       style: Theme.of(context).textTheme.titleMedium),
                   _error != null
                       ? LoadFailed(_error, onRetry: _load)
-                      : const SizedBox(height: 120, child: Center(child: CircularProgressIndicator())),
+                      : const SizedBox(
+                          height: 120,
+                          child: Center(child: CircularProgressIndicator())),
                 ],
               )
             : Column(
@@ -584,11 +603,15 @@ class BatchPickerSheetState extends State<BatchPickerSheet> {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   ProductName(_detail!.name,
-                      qualifier: ProductCatalog.instance.index?.qualifier(_detail!.id),
+                      qualifier:
+                          ProductCatalog.instance.index?.qualifier(_detail!.id),
                       style: Theme.of(context).textTheme.titleMedium),
                   const SizedBox(height: 12),
-                  if (_detail!.batches.isEmpty) const Text('No batches in stock.'),
-                  Flexible(child: SingleChildScrollView(child: Column(children: _buildBatchRows()))),
+                  if (_detail!.batches.isEmpty)
+                    const Text('No batches in stock.'),
+                  Flexible(
+                      child: SingleChildScrollView(
+                          child: Column(children: _buildBatchRows()))),
                 ],
               ),
       ),
@@ -598,7 +621,8 @@ class BatchPickerSheetState extends State<BatchPickerSheet> {
   List<Widget> _buildBatchRows() {
     bool suggestedShown = false;
     return _detail!.batches.map((b) {
-      final isSuggested = !suggestedShown && !b.isExpired && b.quantityOnHand > 0;
+      final isSuggested =
+          !suggestedShown && !b.isExpired && b.quantityOnHand > 0;
       if (isSuggested) suggestedShown = true;
       // A batch with none left may still be sold, with a note (DAS-111); an
       // expired one never — the server refuses it too.
@@ -606,16 +630,29 @@ class BatchPickerSheetState extends State<BatchPickerSheet> {
       final discountKind = _discountKinds[b.id] ?? DiscountKind.percentage;
       final quantity = double.tryParse(_qtyControllers[b.id]!.text) ?? 0;
       final rate = double.tryParse(_rateControllers[b.id]!.text) ?? 0;
-      final discount = parseDiscount(_discountControllers[b.id]!.text, discountKind);
-      final totals = computeSale([SaleLineInput(qty: quantity, rate: rate, gstPct: b.gstPct, discount: discount)]);
+      final discount =
+          parseDiscount(_discountControllers[b.id]!.text, discountKind);
+      final totals = computeSale([
+        SaleLineInput(
+            qty: quantity, rate: rate, gstPct: b.gstPct, discount: discount)
+      ]);
       // With no price there is no line to take a discount off yet.
       final discountError = rate > 0 ? totals.itemErrors[0] : null;
-      final priceError = rate <= 0 && _priceTried.contains(b.id) ? 'Enter a price above ₹0' : null;
-      final discounted = rate > 0 && discount != null && discountError == null && totals.itemDiscounts > 0;
+      final priceError = rate <= 0 && _priceTried.contains(b.id)
+          ? 'Enter a price above ₹0'
+          : null;
+      final discounted = rate > 0 &&
+          discount != null &&
+          discountError == null &&
+          totals.itemDiscounts > 0;
       // A loose batch counts tablets everywhere on its row (DAS-160).
       final unit = b.loose;
-      final available = unit.loose ? unit.unitsOnHand?.toDouble() : b.quantityOnHand;
-      final note = quantity > 0 ? stockNote(quantity, available, loose: unit.loose, unitKind: unit.unitKind) : null;
+      final available =
+          unit.loose ? unit.unitsOnHand?.toDouble() : b.quantityOnHand;
+      final note = quantity > 0
+          ? stockNote(quantity, available,
+              loose: unit.loose, unitKind: unit.unitKind)
+          : null;
 
       return Card(
         margin: const EdgeInsets.only(bottom: 10),
@@ -635,15 +672,20 @@ class BatchPickerSheetState extends State<BatchPickerSheet> {
                   ),
                   Text(
                     b.expiryDate ?? '—',
-                    style: TextStyle(color: b.isExpired ? Theme.of(context).colorScheme.error : null),
+                    style: TextStyle(
+                        color: b.isExpired
+                            ? Theme.of(context).colorScheme.error
+                            : null),
                   ),
                 ],
               ),
               Text('Available: ${unit.stock(b.quantityOnHand)}',
-                  style: TextStyle(color: Theme.of(context).colorScheme.outline)),
+                  style:
+                      TextStyle(color: Theme.of(context).colorScheme.outline)),
               if (unit.wholeOnly)
                 Text('Sold whole only, at the pack\'s MRP',
-                    style: TextStyle(color: Theme.of(context).colorScheme.outline)),
+                    style: TextStyle(
+                        color: Theme.of(context).colorScheme.outline)),
               const SizedBox(height: 8),
               Row(
                 crossAxisAlignment: CrossAxisAlignment.start,
@@ -653,7 +695,8 @@ class BatchPickerSheetState extends State<BatchPickerSheet> {
                       controller: _qtyControllers[b.id],
                       keyboardType: TextInputType.number,
                       onChanged: (_) => setState(() {}),
-                      decoration: InputDecoration(labelText: unit.loose ? unit.fieldLabel : 'Qty'),
+                      decoration: InputDecoration(
+                          labelText: unit.loose ? unit.fieldLabel : 'Qty'),
                     ),
                   ),
                   const SizedBox(width: 8),
@@ -661,10 +704,13 @@ class BatchPickerSheetState extends State<BatchPickerSheet> {
                     flex: 2,
                     child: TextField(
                       controller: _rateControllers[b.id],
-                      keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                      keyboardType:
+                          const TextInputType.numberWithOptions(decimal: true),
                       onChanged: (_) => setState(() {}),
                       decoration: InputDecoration(
-                          labelText: unit.loose ? 'Price a ${unit.word} (incl. GST)' : 'Price (incl. GST)',
+                          labelText: unit.loose
+                              ? 'Price a ${unit.word} (incl. GST)'
+                              : 'Price (incl. GST)',
                           errorText: priceError),
                     ),
                   ),
@@ -674,10 +720,8 @@ class BatchPickerSheetState extends State<BatchPickerSheet> {
                 Padding(
                   padding: const EdgeInsets.only(top: 4),
                   child: Text(unit.typingHint!,
-                      style: Theme.of(context)
-                          .textTheme
-                          .bodySmall
-                          ?.copyWith(color: Theme.of(context).colorScheme.outline)),
+                      style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                          color: Theme.of(context).colorScheme.outline)),
                 ),
               if (note != null) StockNote(note),
               const SizedBox(height: 12),
@@ -697,7 +741,23 @@ class BatchPickerSheetState extends State<BatchPickerSheet> {
                     style: const TextStyle(fontWeight: FontWeight.w600),
                   ),
                 ),
-              const SizedBox(height: 12),
+              if (rate <= 0 && _detail!.masterMrp != null)
+                Padding(
+                  padding: const EdgeInsets.only(top: 4),
+                  child: Text(
+                      'Master list MRP ${rupees(_detail!.masterMrp!)} (for reference)',
+                      style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                          color: Theme.of(context).colorScheme.outline)),
+                ),
+              CheckboxListTile(
+                key: ValueKey('remember-${b.id}'),
+                contentPadding: EdgeInsets.zero,
+                controlAffinity: ListTileControlAffinity.leading,
+                dense: true,
+                value: _remember[b.id] ?? false,
+                onChanged: (v) => setState(() => _remember[b.id] = v ?? false),
+                title: const Text('Save price and discount for next time'),
+              ),
               SizedBox(
                 width: double.infinity,
                 child: FilledButton(
@@ -709,8 +769,10 @@ class BatchPickerSheetState extends State<BatchPickerSheet> {
                             return;
                           }
                           // Tablets are whole; the server refuses part of one.
-                          if (unit.loose && quantity != quantity.roundToDouble()) {
-                            context.say('Enter a whole number of ${unit.word}s');
+                          if (unit.loose &&
+                              quantity != quantity.roundToDouble()) {
+                            context
+                                .say('Enter a whole number of ${unit.word}s');
                             return;
                           }
                           // A sale with no price is almost always a missing MRP,
@@ -719,10 +781,17 @@ class BatchPickerSheetState extends State<BatchPickerSheet> {
                             setState(() => _priceTried.add(b.id));
                             return;
                           }
+                          final messenger = ScaffoldMessenger.of(context);
+                          unawaited(_syncDefaults(
+                              messenger,
+                              remember: _remember[b.id] ?? false,
+                              price: unit.loose ? null : rate,
+                              discount: discounted ? discount : null));
                           widget.onAdd(CartEntry(
                             productBatchId: b.id,
-                            productName:
-                                ProductCatalog.instance.index?.label(_detail!.id, _detail!.name) ?? _detail!.name,
+                            productName: ProductCatalog.instance.index
+                                    ?.label(_detail!.id, _detail!.name) ??
+                                _detail!.name,
                             batchNo: b.batchNo,
                             qty: quantity,
                             rate: rate,

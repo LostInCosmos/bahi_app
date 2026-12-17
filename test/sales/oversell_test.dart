@@ -59,6 +59,8 @@ void main() {
     await tester.pumpWidget(const MaterialApp(home: Scaffold(body: SalesScreen())));
     await ProductCatalog.instance.refresh();
     await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('bill-add-item')));
+    await tester.pumpAndSettle();
     await tester.tap(find.byIcon(Icons.add_circle_outline));
     await tester.pumpAndSettle();
   }
@@ -89,7 +91,7 @@ void main() {
       expect(find.text('Only 45 in inventory. The item is still billed; only this note stays off the bill.'), findsOneWidget);
       await tester.tap(find.widgetWithText(FilledButton, 'Add'));
       await tester.pumpAndSettle();
-      expect(find.text('View cart · 1 item'), findsOneWidget);
+      expect(find.text('No items yet'), findsNothing, reason: 'the line is on the bill');
     }, () => _server([_batch()]));
   });
 
@@ -98,6 +100,8 @@ void main() {
       tallPhone(tester);
       await tester.pumpWidget(const MaterialApp(home: Scaffold(body: SalesScreen())));
       await ProductCatalog.instance.refresh();
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey('bill-add-item')));
       await tester.pumpAndSettle();
       final add = tester.widget<IconButton>(find.widgetWithIcon(IconButton, Icons.add_circle_outline));
       expect(add.onPressed, isNotNull);
