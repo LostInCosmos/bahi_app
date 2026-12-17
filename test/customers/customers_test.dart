@@ -58,7 +58,7 @@ void main() {
     FlutterSecureStorage.setMockInitialValues({'token': 't'});
     ApiClient.instance.token = 't';
   });
-  tearDown(() => kCustomersEnabled = const bool.fromEnvironment('CUSTOMERS'));
+  tearDown(() => kCustomersEnabled = false);
 
   test('the customers switch is off unless a build turns it on', () {
     expect(const bool.fromEnvironment('CUSTOMERS'), isFalse);
