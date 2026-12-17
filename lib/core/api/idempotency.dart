@@ -21,9 +21,22 @@ class IdempotencyKey {
   /// of saving a second sale; if it never arrived, the edited one saves.
   IdempotencyKey({this.keptAcrossEdits = false});
 
+  /// A key read back from the phone's storage (an open bill kept across an app
+  /// restart, DAS-229): the same value and request as when it was saved.
+  IdempotencyKey.restore(
+      {required String value,
+      String? fingerprint,
+      this.keptAcrossEdits = false})
+      : _value = value,
+        _fingerprint = fingerprint;
+
   final bool keptAcrossEdits;
   String _value = _fresh();
   String? _fingerprint;
+
+  /// For saving an open bill; [keyFor] is what a send uses.
+  String get value => _value;
+  String? get fingerprint => _fingerprint;
 
   /// The key for a request whose content is [fingerprint] (the JSON body,
   /// or what identifies an upload, with its path): the same while the content
@@ -44,6 +57,6 @@ class IdempotencyKey {
   }
 
   static final _random = Random.secure();
-  static String _fresh() =>
-      List.generate(16, (_) => _random.nextInt(256).toRadixString(16).padLeft(2, '0')).join();
+  static String _fresh() => List.generate(
+      16, (_) => _random.nextInt(256).toRadixString(16).padLeft(2, '0')).join();
 }
