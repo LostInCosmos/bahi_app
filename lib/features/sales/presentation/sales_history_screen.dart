@@ -116,20 +116,22 @@ class SalesHistoryScreenState extends State<SalesHistoryScreen> with TabScreen {
     super.dispose();
   }
 
-  /// "3 bills found · 1 Dec to 17 Dec", naming the range the search stays in.
-  String _foundLine() {
-    final n = _pager.items.length;
-    final count = '${plural(n, 'bill')}${_pager.hasMore ? '+' : ''} found';
+  /// The dates a search is inside, in words, as on the web:
+  /// "across all dates", "from 01 Dec 2026", "01 Dec 2026 to 17 Dec 2026".
+  String _rangeText() {
     final s = _qStart == null ? null : DateTime.tryParse(_qStart!);
     final e = _qEnd == null ? null : DateTime.tryParse(_qEnd!);
-    final range = s != null && e != null
-        ? '${shortDate(s)} to ${shortDate(e)}'
-        : s != null
-            ? 'from ${shortDate(s)}'
-            : e != null
-                ? 'up to ${shortDate(e)}'
-                : 'all dates';
-    return '$count · $range';
+    if (s != null && e != null) return '${shortDate(s)} to ${shortDate(e)}';
+    if (s != null) return 'from ${shortDate(s)}';
+    if (e != null) return 'up to ${shortDate(e)}';
+    return 'across all dates';
+  }
+
+  /// `1 bill found for “ramesh”, across all dates` (a "+" when more pages wait).
+  String _foundLine() {
+    final n = _pager.items.length;
+    final count = n == 1 && !_pager.hasMore ? '1 bill' : '$n${_pager.hasMore ? '+' : ''} bills';
+    return '$count found for “$_qSearch”, ${_rangeText()}';
   }
 
   Future<List<SaleSummary>> _fetchPage(SaleSummary? last, int limit) =>
@@ -211,7 +213,7 @@ class SalesHistoryScreenState extends State<SalesHistoryScreen> with TabScreen {
       if (_pager.items.isEmpty && !_loading && _error == null && _qSearch.isEmpty)
         const EmptyHint(icon: Icons.point_of_sale_outlined, text: 'No sales yet'),
       if (_pager.items.isEmpty && !_loading && _error == null && _qSearch.isNotEmpty)
-        EmptyHint(icon: Icons.search_off, text: 'No bills match "$_qSearch" in this range'),
+        EmptyHint(icon: Icons.search_off, text: 'No bills match “$_qSearch”, ${_rangeText()}.'),
     ];
     return RefreshIndicator(
       onRefresh: refresh,

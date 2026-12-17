@@ -46,11 +46,12 @@ void main() {
       expect(qs.length, 2);
       expect(find.textContaining('Meena'), findsNothing);
       expect(find.byKey(const ValueKey('sales-found-line')), findsOneWidget);
+      expect(find.text('1 bill found for “rames”, across all dates'), findsOneWidget);
 
       await tester.enterText(find.byKey(const ValueKey('sales-search')), 'zzzz');
       await tester.pump(const Duration(milliseconds: 400));
       await tester.pumpAndSettle();
-      expect(find.textContaining('No bills match'), findsOneWidget);
+      expect(find.text('No bills match “zzzz”, across all dates.'), findsOneWidget);
 
       await tester.tap(find.byKey(const ValueKey('sales-search-clear')));
       await tester.pumpAndSettle();
