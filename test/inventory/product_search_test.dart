@@ -67,6 +67,7 @@ List<String> _names(WidgetTester tester, Iterable<String> all) =>
     [for (final n in all) if (find.text(n).evaluate().isNotEmpty) n];
 
 void main() {
+  fuzzySearchTests();
   setUp(() => ApiClient.instance.token = 'session-1');
   tearDown(() => ApiClient.instance.token = null);
 
@@ -104,8 +105,10 @@ void main() {
     });
 
     test('case and punctuation do not matter, on either side', () {
-      expect(index.match('PARA-CET 5').map((p) => p.id), [2]);
-      expect(index.match('paracet 5').map((p) => p.id), [2]);
+      // Words in any order now also find the longer name (DAS-194); the
+      // closest match still comes first.
+      expect(index.match('PARA-CET 5').map((p) => p.id).first, 2);
+      expect(index.match('paracet 5').map((p) => p.id).first, 2);
     });
 
     test('nothing typed, or only punctuation, is every product — as on the server', () {
@@ -307,5 +310,58 @@ void main() {
       expect(find.textContaining('Dolo 650 was merged into another'), findsOneWidget);
       expect(listFetches, 1);
     }, () => client);
+  });
+}
+
+// DAS-194: the same rules and test cases as the web's ProductIndex.match.
+ProductSummary _prod(int id, String name) =>
+    ProductSummary.fromJson({'id': id, 'name': name, 'quantity_on_hand': 1});
+
+List<String> _found(ProductIndex index, String q) => [for (final p in index.match(q)) p.name];
+
+void fuzzySearchTests() {
+  group('fuzzy medicine search (DAS-194)', () {
+    final index = ProductIndex([
+      _prod(1, 'E2E PARACETAMOL'),
+      _prod(2, 'PARA-C 500'),
+      _prod(3, 'PARACETAMOL 650 TAB'),
+      _prod(4, 'T-HEAL'),
+      _prod(5, 'CETIRIZINE 10MG'),
+    ]);
+
+    test('spaces, dashes, dots and case do not matter', () {
+      for (final q in ['T HEAL', 'THEAL', 't-heal', 'T.HEAL']) {
+        expect(_found(index, q), ['T-HEAL'], reason: q);
+      }
+    });
+
+    test('a typo is forgiven when few names fit', () {
+      expect(_found(index, 'paracetmol'), contains('PARACETAMOL 650 TAB'));
+    });
+
+    test('words in any order', () {
+      expect(_found(index, '650 paracetamol'), ['PARACETAMOL 650 TAB']);
+    });
+
+    test('a strength is never forgiven: 625 is not 650', () {
+      expect(_found(index, 'paracetamol 625'), isEmpty);
+      expect(_found(index, 'paracetmol 625'), isEmpty);
+    });
+
+    test('a prefix ranks before a name that only contains it', () {
+      final names = _found(index, 'para');
+      expect(names.indexOf('PARA-C 500'), lessThan(names.indexOf('E2E PARACETAMOL')));
+    });
+
+    test('nothing typed is every product, unchanged', () {
+      expect(index.match(''), same(index.products));
+    });
+
+    test('1,000 names are searched in well under 20 ms', () {
+      final big = ProductIndex([for (var i = 0; i < 1000; i++) _prod(i, 'MEDICINE NAME $i TABLET ${i * 7}MG')]);
+      final sw = Stopwatch()..start();
+      big.match('medicin nam tablt');
+      expect(sw.elapsedMilliseconds, lessThan(20));
+    });
   });
 }

@@ -7,6 +7,13 @@ import 'product.dart';
 final _notWordOrSpace = RegExp(r'[^\p{L}\p{N}_\s]', unicode: true);
 final _spaces = RegExp(r'\s+');
 
+final _notLetterOrDigit = RegExp(r'[^\p{L}\p{N}]+', unicode: true);
+
+/// The words of [text] for the fuzzy search: lower-case, split on everything
+/// that is not a letter or a digit (DAS-194).
+List<String> searchWords(String text) =>
+    text.toLowerCase().split(_notLetterOrDigit).where((w) => w.isNotEmpty).toList();
+
 /// The server's `normalize_product_name`, step for step: lower-case, trim,
 /// drop punctuation, collapse spaces. A search on the phone must normalise
 /// exactly as the server does, or it would find different products than the
@@ -25,7 +32,6 @@ String normalizeProductName(String name) =>
 /// the shop has once. Worked out here, once per list, not per row.
 class ProductIndex {
   final List<ProductSummary> products;
-  final List<String> _keys;
   final Map<int, ProductSummary> _byId;
 
   /// Only products whose name another product shares have an entry; a value
@@ -33,12 +39,19 @@ class ProductIndex {
   /// [qualifierFor].
   final Map<int, String?> _qualifiers;
 
+  /// For the fuzzy search (DAS-194), worked out once per list: each name's
+  /// words, the words run together, and the run-together tails from each word.
+  final List<List<String>> _words;
+  final List<String> _compact;
+
   ProductIndex(List<ProductSummary> products)
       : this._(products, [for (final p in products) normalizeProductName(p.name)]);
 
-  ProductIndex._(this.products, this._keys)
+  ProductIndex._(this.products, List<String> keys)
       : _byId = {for (final p in products) p.id: p},
-        _qualifiers = _sharedNameQualifiers(products, _keys);
+        _qualifiers = _sharedNameQualifiers(products, keys),
+        _words = [for (final p in products) searchWords(p.name)],
+        _compact = [for (final p in products) searchWords(p.name).join()];
 
   static Map<int, String?> _sharedNameQualifiers(List<ProductSummary> products, List<String> keys) {
     final byKey = <String, List<ProductSummary>>{};
@@ -68,16 +81,117 @@ class ProductIndex {
     return hasPack ? pack : null;
   }
 
-  /// Every product whose name contains [query], in the server's order (by
-  /// name) — the same rows `GET /inventory/products?q=` returns. Empty after
-  /// normalising means every product, as on the server.
+  /// The products that fit what was typed, best first; ties keep the list's
+  /// order (by name). One rule on both apps (DAS-194, web's `ProductIndex.match`):
+  /// words are split on anything that is not a letter or digit, so "T HEAL",
+  /// "THEAL", "t-heal" and "T.HEAL" all find T-HEAL. Ranks: 0 the same name,
+  /// 1 starts with it, 2 every typed word starts a name word (any order) or
+  /// it starts at a word, 3 it is inside the name. Under [_typoBelow] results
+  /// a typo pass follows (rank 4): a word may be one letter off (two on words
+  /// of 7+ letters), but a word with a digit never is: 625 is not 650.
+  /// Nothing typed is every product.
   List<ProductSummary> match(String query) {
-    final key = normalizeProductName(query);
-    if (key.isEmpty) return products;
-    return [
-      for (var i = 0; i < products.length; i++)
-        if (_keys[i].contains(key)) products[i],
-    ];
+    final qt = searchWords(query);
+    if (qt.isEmpty) return products;
+    final qc = qt.join();
+    final ranked = <(int, int)>[];
+    final seen = <int>{};
+    for (var i = 0; i < products.length; i++) {
+      final r = _rank(i, qt, qc);
+      if (r >= 0) {
+        ranked.add((r, i));
+        seen.add(i);
+      }
+    }
+    if (ranked.length < _typoBelow) {
+      for (var i = 0; i < products.length; i++) {
+        if (!seen.contains(i) && _typoMatches(_words[i], qt)) ranked.add((4, i));
+      }
+    }
+    ranked.sort((a, b) => a.$1 != b.$1 ? a.$1.compareTo(b.$1) : a.$2.compareTo(b.$2));
+    return [for (final r in ranked) products[r.$2]];
+  }
+
+  static const _typoBelow = 5;
+
+  int _rank(int i, List<String> qt, String qc) {
+    final compact = _compact[i];
+    if (compact == qc) return 0;
+    if (compact.startsWith(qc)) return 1;
+    if (_prefixesOf(_words[i], qt)) return 2;
+    if (compact.contains(qc)) return 3;
+    return -1;
+  }
+
+  /// Every typed word starts a name word, a name word serving one typed word.
+  static bool _prefixesOf(List<String> words, List<String> qt) {
+    final used = <int>{};
+    for (final t in qt) {
+      var found = false;
+      for (var k = 0; k < words.length; k++) {
+        if (!used.contains(k) && words[k].startsWith(t)) {
+          used.add(k);
+          found = true;
+          break;
+        }
+      }
+      if (!found) return false;
+    }
+    return true;
+  }
+
+  static final _hasDigit = RegExp(r'\p{N}', unicode: true);
+
+  static bool _typoMatches(List<String> words, List<String> qt) {
+    final used = <int>{};
+    for (final t in qt) {
+      final digits = _hasDigit.hasMatch(t);
+      final allowed = digits ? 0 : (t.length >= 7 ? 2 : (t.length >= 4 ? 1 : 0));
+      var hit = -1;
+      for (var k = 0; k < words.length && hit < 0; k++) {
+        if (used.contains(k)) continue;
+        final w = words[k];
+        if (w.startsWith(t) ||
+            (allowed > 0 &&
+                (_within(t, w, allowed) || _within(t, w.length > t.length ? w.substring(0, t.length) : w, allowed)))) {
+          hit = k;
+        }
+      }
+      if (hit < 0) return false;
+      used.add(hit);
+    }
+    return true;
+  }
+
+  static final _rowA = List<int>.filled(80, 0);
+  static final _rowB = List<int>.filled(80, 0);
+
+  /// Levenshtein distance of [a] and [b] is at most [max]. Two reused rows: no
+  /// allocation per word, which keeps a 1,600-name scan fast on a cheap phone.
+  static bool _within(String a, String b, int max) {
+    if ((a.length - b.length).abs() > max) return false;
+    if (b.length >= _rowA.length) return false;
+    var prev = _rowA, cur = _rowB;
+    for (var j = 0; j <= b.length; j++) {
+      prev[j] = j;
+    }
+    for (var i = 1; i <= a.length; i++) {
+      cur[0] = i;
+      var rowMin = i;
+      final ca = a.codeUnitAt(i - 1);
+      for (var j = 1; j <= b.length; j++) {
+        var v = prev[j - 1] + (ca == b.codeUnitAt(j - 1) ? 0 : 1);
+        if (prev[j] + 1 < v) v = prev[j] + 1;
+        if (cur[j - 1] + 1 < v) v = cur[j - 1] + 1;
+        cur[j] = v;
+        if (v < rowMin) rowMin = v;
+      }
+      if (rowMin > max) return false;
+      final t = prev;
+      prev = cur;
+      cur = t;
+    }
+    return prev[b.length] <= max;
   }
 
   ProductSummary? byId(int id) => _byId[id];
