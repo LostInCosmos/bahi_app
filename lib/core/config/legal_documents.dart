@@ -48,7 +48,7 @@ const kWebsite = 'https://dastavez.co.in';
 
 /// Bumped whenever either document changes in substance. Recorded with the
 /// shopkeeper's acceptance once the server stores it.
-const kLegalVersion = '1.3';
+const kLegalVersion = '1.4';
 
 /// Orders two dotted version strings numerically: `1.2` < `1.10` < `2.0`.
 /// Negative when [a] is older than [b], zero when equal, positive when newer.
@@ -64,7 +64,7 @@ int compareLegalVersions(String a, String b) {
   return 0;
 }
 
-const kLegalEffectiveDate = '30 October 2026';
+const kLegalEffectiveDate = '17 December 2026';
 
 /// One heading and its body: paragraphs, then optional bullet points, then
 /// optional closing paragraphs.
@@ -386,6 +386,9 @@ const kPrivacyPolicy = LegalDocument(
             'voice jobs. These stay on the phone and are not sent anywhere except to our servers as part of the Service. '
             'A sale bill (PDF) you share or save is made on your phone from the sale we hold; we do not keep the file, and '
             'it goes only where you send it.',
+        'Bills you have started but not finished are kept on your device until you finish or discard them. A '
+            'customer\'s name or phone you type on a bill reaches us only when you search for or add a customer, or when '
+            'you complete the sale.',
       ],
       after: [
         'Permissions. The app asks for the camera to photograph a bill, the photo library to choose one, the '
