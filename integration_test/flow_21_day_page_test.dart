@@ -14,7 +14,6 @@ void main() {
 
     await cartToReview($);
     await $('Complete sale').scrollTo().tap();
-    await $('View receipt').tap();
     await $('Sale complete').waitUntilVisible(timeout: const Duration(seconds: 30));
     await $('New sale').tap();
 

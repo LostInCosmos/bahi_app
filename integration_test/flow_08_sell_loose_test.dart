@@ -42,7 +42,6 @@ void main() {
     await $('$_bottle × 1 pc').waitUntilVisible();
     await steps.shot('review');
     await $('Complete sale').tap();
-    await $('View receipt').tap();
     await $('Sale complete').waitUntilVisible(timeout: const Duration(seconds: 30));
     await $(find.textContaining('× 20 tablets')).waitUntilVisible();
     await steps.shot('receipt');

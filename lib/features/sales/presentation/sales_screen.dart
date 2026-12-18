@@ -165,7 +165,9 @@ class SalesScreenState extends State<SalesScreen> with TabScreen {
   }
 
   /// A bill was saved: it leaves the open bills, the stock is fetched again,
-  /// and the shopkeeper is told what happened (DAS-229).
+  /// and the receipt opens, as it did before open bills and as the web does
+  /// (DAS-229). The receipt's "New sale" and Back both return here, to the
+  /// bills still open; the line under it names the one now showing.
   void _onSaved(OpenBill bill, int saleId, List<String> oversold) {
     final store = _bills;
     if (store == null) return;
@@ -174,17 +176,15 @@ class SalesScreenState extends State<SalesScreen> with TabScreen {
     store.remove(bill.id);
     unawaited(refresh());
     if (!mounted) return;
-    context.say(
-      oversold.isEmpty
-          ? '$name saved'
-          : '$name saved. ${oversold.join(', ')} went beyond stock; stock is now 0.',
-      action: SnackBarAction(
-        label: 'View receipt',
-        onPressed: () => Navigator.of(context).push(MaterialPageRoute(
-            builder: (_) => SaleReceiptScreen(saleId: saleId))),
-      ),
-      duration: const Duration(seconds: 6),
-    );
+    final stillOpen = store.bills.length > 1 || store.current.lines.isNotEmpty;
+    final notes = [
+      if (stillOpen) '${store.current.label} is still open.',
+      if (oversold.isNotEmpty) '${oversold.join(', ')} went beyond stock; stock is now 0.',
+    ];
+    if (notes.isNotEmpty) {
+      context.say('$name saved. ${notes.join(' ')}', duration: const Duration(seconds: 6));
+    }
+    Navigator.of(context).push(MaterialPageRoute(builder: (_) => SaleReceiptScreen(saleId: saleId)));
   }
 
   Future<void> _discardCurrent() async {

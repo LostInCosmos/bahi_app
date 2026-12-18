@@ -16,7 +16,6 @@ void main() {
     await field($, 'Units').enterText('2');
     await $('Add').tap();
     await $('Complete sale').tap();
-    await $('View receipt').tap();
     await $('Sale complete').waitUntilVisible(timeout: const Duration(seconds: 30));
     await $(find.textContaining('× 2 pcs')).waitUntilVisible();
     await steps.shot('receipt-before');

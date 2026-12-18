@@ -26,7 +26,6 @@ void main() {
     await $('${E2E.product} × 20 pcs').waitUntilVisible();
     await steps.shot('review');
     await $('Complete sale').tap();
-    await $('View receipt').tap();
     await $('Sale complete').waitUntilVisible(timeout: const Duration(seconds: 30));
     await $(find.textContaining('× 20 pcs')).waitUntilVisible();
     await steps.shot('receipt');

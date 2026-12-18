@@ -9,6 +9,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:gst_bill_app/core/api/api_client.dart';
 import 'package:gst_bill_app/features/inventory/data/product_catalog.dart';
 import 'package:gst_bill_app/features/sales/models/open_bills.dart';
+import 'package:gst_bill_app/features/sales/presentation/sale_receipt_screen.dart';
 import 'package:gst_bill_app/features/sales/presentation/sales_screen.dart';
 import 'package:gst_bill_app/features/sales/widgets/all_bills_card.dart';
 
@@ -124,7 +125,12 @@ void main() {
       await addItem(tester);
       await tap(tester, find.text('Complete sale'));
       expect(shop.sent.length, 1);
-      expect(find.textContaining('Bill 2 saved'), findsOneWidget);
+      // The receipt opens as the web's does; its line names the bill still open.
+      expect(find.byType(SaleReceiptScreen), findsOneWidget);
+      expect(find.textContaining('Bill 2 saved. Bill 1 is still open.'), findsOneWidget);
+      Navigator.of(tester.element(find.byType(SaleReceiptScreen))).pop();
+      await tester.pumpAndSettle();
+      expect(find.byType(SaleReceiptScreen), findsNothing, reason: 'back from the receipt is the bills');
       expect(find.text('Bill 2'), findsNothing, reason: 'the saved bill left the tabs');
       expect(find.textContaining('Paracetamol 500mg × '), findsOneWidget, reason: 'Bill 1 is untouched');
       tester.state<ScaffoldMessengerState>(find.byType(ScaffoldMessenger)).removeCurrentSnackBar();

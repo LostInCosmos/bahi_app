@@ -70,7 +70,8 @@ class _BillTabsState extends State<BillTabs> {
     final now = DateTime.now();
     final atCap = store.bills.length >= OpenBills.maxBills;
     final row = SizedBox(
-      height: 66,
+      // Grows with the text size: two lines of text must fit at 150% (found by flow 24).
+      height: MediaQuery.textScalerOf(context).scale(66),
       child: Row(children: [
         if (store.bills.length >= BillTabs.manyFrom)
           Padding(

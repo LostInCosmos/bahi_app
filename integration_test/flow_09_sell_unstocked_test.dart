@@ -38,7 +38,6 @@ void main() {
     await $(find.textContaining('None in inventory')).waitUntilVisible();
     await steps.shot('review-none-in-inventory');
     await $('Complete sale').tap();
-    await $('View receipt').tap();
     await $('Sale complete').waitUntilVisible(timeout: const Duration(seconds: 30));
     await $(find.textContaining('$_item × 1')).waitUntilVisible();
     // The receipt's buttons appear with its last paint; without this the
