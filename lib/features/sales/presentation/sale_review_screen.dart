@@ -894,14 +894,34 @@ class _SaleReviewScreenState extends State<SaleReviewScreen> {
     );
   }
 
-  /// "Bill 1 also has 5": another open bill holds this batch too (DAS-229).
-  String? _alsoInOtherBills(CartEntry c) {
+  /// Another open bill holds this batch too (DAS-229): one short line. One or
+  /// two bills are named ("Also in Bill 3 (3), Bill 4 (1)"); more are counted
+  /// ("Also in 9 other bills") and tapping lists them.
+  Widget? _alsoInOtherBills(CartEntry c) {
     final b = _bill;
     final store = widget.bills;
     if (b == null || store == null) return null;
     final others = store.heldElsewhere(b, c.productBatchId);
     if (others.isEmpty) return null;
-    return others.map((o) => '${o.label} also has ${numText(o.qty)}').join(' · ');
+    if (others.length <= 2) {
+      return StockNote('Also in ${others.map((o) => '${o.label} (${numText(o.qty)})').join(', ')}');
+    }
+    return StockNote('Also in ${others.length} other bills',
+        onTap: () => showModalBottomSheet<void>(
+              context: context,
+              showDragHandle: true,
+              isScrollControlled: true,
+              builder: (ctx) => SafeArea(
+                child: ConstrainedBox(
+                  constraints: BoxConstraints(maxHeight: MediaQuery.sizeOf(ctx).height * 0.7),
+                  child: ListView(padding: const EdgeInsets.fromLTRB(Spacing.l, 0, Spacing.l, Spacing.l), children: [
+                    Text('${c.productName} is also in', style: Theme.of(ctx).textTheme.titleMedium),
+                    for (final o in others)
+                      ListTile(dense: true, contentPadding: EdgeInsets.zero, title: Text(o.label), trailing: Text(numText(o.qty))),
+                  ]),
+                ),
+              ),
+            ));
   }
 
   /// A line: what it comes to after its own discount, with the undiscounted
@@ -944,7 +964,7 @@ class _SaleReviewScreenState extends State<SaleReviewScreen> {
                 children: [
                   Text(batchLabel(c.batchNo)),
                   if (c.shortStockNote != null) StockNote(c.shortStockNote!),
-                  if (also != null) StockNote(also),
+                  if (also != null) also,
                   if (largeText) ...[
                     const SizedBox(height: Spacing.xs),
                     Wrap(

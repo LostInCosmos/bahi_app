@@ -139,7 +139,7 @@ class _BillTabsState extends State<BillTabs> {
         padding: EdgeInsets.fromLTRB(16, 0, 16, 4),
         child: Align(
           alignment: Alignment.centerLeft,
-          child: Text('${OpenBills.maxBills} bills are open. Finish or discard one to start another.',
+          child: Text('${OpenBills.maxBills} bills open (the most)',
               style: TextStyle(fontSize: 12)),
         ),
       ),

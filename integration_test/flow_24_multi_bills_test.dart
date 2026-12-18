@@ -86,6 +86,8 @@ void main() {
     }
     expect($.tester.widget<IconButton>(find.byKey(const ValueKey('new-bill'))).onPressed, isNull,
         reason: 'New bill is off at 10 bills');
+    expect(find.text('10 bills open (the most)'), findsOneWidget);
+    expect(find.text('Also in 9 other bills'), findsWidgets, reason: 'one short line, however many bills hold the batch');
     await steps.shot('cap-10');
 
     // All bills: search by medicine finds bills; a miss says so.
