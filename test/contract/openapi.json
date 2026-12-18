@@ -100,6 +100,17 @@
       ],
       "title": "Public Stock Url"
      },
+     "referral_code": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Referral Code"
+     },
      "tenant_name": {
       "title": "Tenant Name",
       "type": "string"
@@ -118,6 +129,101 @@
     "title": "AccountOut",
     "type": "object"
    },
+   "AddBatchRequest": {
+    "description": "DAS-231: another batch of a medicine the shop already has (no duplicate medicine). A left-out `mrp` or\n`gst_pct` is taken from the medicine's latest batch.",
+    "properties": {
+     "batch_no": {
+      "anyOf": [
+       {
+        "maxLength": 50,
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Batch No"
+     },
+     "expiry_date": {
+      "anyOf": [
+       {
+        "format": "date",
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Expiry Date"
+     },
+     "gst_pct": {
+      "anyOf": [
+       {
+        "maximum": 100.0,
+        "minimum": 0.0,
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Gst Pct"
+     },
+     "mrp": {
+      "anyOf": [
+       {
+        "exclusiveMinimum": 0.0,
+        "maximum": 1000000.0,
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Mrp"
+     },
+     "purchase_rate": {
+      "anyOf": [
+       {
+        "maximum": 1000000.0,
+        "minimum": 0.0,
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Purchase Rate"
+     },
+     "quantity": {
+      "maximum": 1000000.0,
+      "minimum": 0.0,
+      "title": "Quantity",
+      "type": "number"
+     }
+    },
+    "required": [
+     "quantity"
+    ],
+    "title": "AddBatchRequest",
+    "type": "object"
+   },
+   "AddStockRequest": {
+    "description": "DAS-231: a top-up of one existing batch. Expiry, MRP and rate are never changed by it.",
+    "properties": {
+     "quantity": {
+      "exclusiveMinimum": 0.0,
+      "maximum": 1000000.0,
+      "title": "Quantity",
+      "type": "number"
+     }
+    },
+    "required": [
+     "quantity"
+    ],
+    "title": "AddStockRequest",
+    "type": "object"
+   },
    "AddVoiceOrderLineRequest": {
     "description": "POST /voice-orders/{id}/lines \u2014 a shopkeeper manually adding an item\nthe voice parse missed, rather than re-recording a whole new note for\njust one item. Priced/allocated the same way an LLM-parsed line is\n(see voice.py's add_line), just resolved_by=\"user\" from the start.",
     "properties": {
@@ -125,8 +231,8 @@
       "anyOf": [
        {
         "enum": [
-         "percentage",
-         "amount"
+         "amount",
+         "percentage"
         ],
         "type": "string"
        },
@@ -208,6 +314,55 @@
      "password"
     ],
     "title": "AdminLoginRequest",
+    "type": "object"
+   },
+   "Body_add_prescription_customers__customer_id__prescriptions_post": {
+    "properties": {
+     "description": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Description"
+     },
+     "doctor_name": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Doctor Name"
+     },
+     "photos": {
+      "default": [],
+      "items": {
+       "contentMediaType": "application/octet-stream",
+       "type": "string"
+      },
+      "title": "Photos",
+      "type": "array"
+     },
+     "rx_date": {
+      "anyOf": [
+       {
+        "format": "date",
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Rx Date"
+     }
+    },
+    "title": "Body_add_prescription_customers__customer_id__prescriptions_post",
     "type": "object"
    },
    "Body_extract_invoices_extract_post": {
@@ -414,6 +569,30 @@
    "CreateProductRequest": {
     "description": "A product that doesn't exist yet, added on the spot from a screen\nthat expected to just pick one \u2014 a voice-order \"Add item\" search with no\nmatch, most commonly. Creates the product AND its first batch (no\ninvoice behind it, same \"manual stock\" idea as adjust_stock_up) in one\ncall, since a product with zero stock isn't sellable anyway.",
     "properties": {
+     "batch_no": {
+      "anyOf": [
+       {
+        "maxLength": 50,
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Batch No"
+     },
+     "expiry_date": {
+      "anyOf": [
+       {
+        "format": "date",
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Expiry Date"
+     },
      "gst_pct": {
       "default": 0,
       "minimum": 0.0,
@@ -430,10 +609,35 @@
       "title": "Name",
       "type": "string"
      },
+     "purchase_rate": {
+      "anyOf": [
+       {
+        "maximum": 1000000.0,
+        "minimum": 0.0,
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Purchase Rate"
+     },
      "quantity": {
-      "exclusiveMinimum": 0.0,
+      "minimum": 0.0,
       "title": "Quantity",
       "type": "number"
+     },
+     "source": {
+      "anyOf": [
+       {
+        "const": "sale",
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Source"
      },
      "unit": {
       "minLength": 1,
@@ -448,6 +652,62 @@
      "unit"
     ],
     "title": "CreateProductRequest",
+    "type": "object"
+   },
+   "CustomerIn": {
+    "properties": {
+     "name": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Name"
+     },
+     "phone": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Phone"
+     }
+    },
+    "title": "CustomerIn",
+    "type": "object"
+   },
+   "CustomerLink": {
+    "properties": {
+     "customer_id": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Customer Id"
+     },
+     "prescription_id": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Prescription Id"
+     }
+    },
+    "title": "CustomerLink",
     "type": "object"
    },
    "DeleteAccountRequest": {
@@ -488,6 +748,397 @@
     "title": "Discount",
     "type": "object"
    },
+   "DraftInvoiceIn": {
+    "properties": {
+     "buyer_dl_no": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Buyer Dl No"
+     },
+     "buyer_name": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Buyer Name"
+     },
+     "invoice_date": {
+      "anyOf": [
+       {
+        "format": "date",
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Invoice Date"
+     },
+     "invoice_no": {
+      "title": "Invoice No",
+      "type": "string"
+     },
+     "invoice_type": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Invoice Type"
+     },
+     "line_items": {
+      "items": {
+       "$ref": "#/components/schemas/DraftLineItemIn"
+      },
+      "minItems": 1,
+      "title": "Line Items",
+      "type": "array"
+     },
+     "place_of_supply": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Place Of Supply"
+     },
+     "seller_address": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Seller Address"
+     },
+     "seller_dl_no": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Seller Dl No"
+     },
+     "seller_gstin": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Seller Gstin"
+     },
+     "seller_name": {
+      "title": "Seller Name",
+      "type": "string"
+     },
+     "seller_phone": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Seller Phone"
+     },
+     "totals": {
+      "$ref": "#/components/schemas/DraftTotals"
+     }
+    },
+    "required": [
+     "seller_name",
+     "invoice_no",
+     "line_items",
+     "totals"
+    ],
+    "title": "DraftInvoiceIn",
+    "type": "object"
+   },
+   "DraftLineItemIn": {
+    "description": "DAS-185: a draft is work in progress, so a figure the read left blank stays blank (it was sent as 0 and\nflagged as a wrong figure). Save still takes `LineItemIn`, which refuses a blank.",
+    "properties": {
+     "batch_no": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Batch No"
+     },
+     "cgst_amount": {
+      "anyOf": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Cgst Amount"
+     },
+     "cgst_pct": {
+      "anyOf": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Cgst Pct"
+     },
+     "discount": {
+      "anyOf": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Discount"
+     },
+     "discount_amount": {
+      "anyOf": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Discount Amount"
+     },
+     "discount_pct": {
+      "anyOf": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Discount Pct"
+     },
+     "discount_saved_as": {
+      "anyOf": [
+       {
+        "enum": [
+         "amount",
+         "percentage"
+        ],
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Discount Saved As"
+     },
+     "expiry": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Expiry"
+     },
+     "free_qty": {
+      "anyOf": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Free Qty"
+     },
+     "free_scheme": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Free Scheme"
+     },
+     "gross_amount": {
+      "anyOf": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Gross Amount"
+     },
+     "gst_pct": {
+      "anyOf": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Gst Pct"
+     },
+     "hsn_code": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Hsn Code"
+     },
+     "igst_amount": {
+      "anyOf": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Igst Amount"
+     },
+     "igst_pct": {
+      "anyOf": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Igst Pct"
+     },
+     "mrp": {
+      "anyOf": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Mrp"
+     },
+     "net_rate": {
+      "anyOf": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Net Rate"
+     },
+     "pack": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Pack"
+     },
+     "product_name": {
+      "title": "Product Name",
+      "type": "string"
+     },
+     "qty": {
+      "anyOf": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Qty"
+     },
+     "rate": {
+      "anyOf": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Rate"
+     },
+     "sgst_amount": {
+      "anyOf": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Sgst Amount"
+     },
+     "sgst_pct": {
+      "anyOf": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Sgst Pct"
+     }
+    },
+    "required": [
+     "product_name"
+    ],
+    "title": "DraftLineItemIn",
+    "type": "object"
+   },
    "DraftRequest": {
     "properties": {
      "base_rev": {
@@ -502,7 +1153,7 @@
       "title": "Base Rev"
      },
      "invoice": {
-      "$ref": "#/components/schemas/InvoiceIn"
+      "$ref": "#/components/schemas/DraftInvoiceIn"
      },
      "rebase": {
       "default": false,
@@ -529,7 +1180,18 @@
       "type": "string"
      },
      "invoice": {
-      "$ref": "#/components/schemas/InvoiceIn"
+      "$ref": "#/components/schemas/DraftInvoiceIn"
+     },
+     "invoice_id": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Invoice Id"
      },
      "issues": {
       "default": [],
@@ -538,6 +1200,11 @@
       },
       "title": "Issues",
       "type": "array"
+     },
+     "saved": {
+      "default": false,
+      "title": "Saved",
+      "type": "boolean"
      },
      "stale": {
       "default": false,
@@ -551,6 +1218,111 @@
      "draft_saved_at"
     ],
     "title": "DraftResult",
+    "type": "object"
+   },
+   "DraftTotals": {
+    "properties": {
+     "grand_total": {
+      "anyOf": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Grand Total"
+     },
+     "round_off": {
+      "anyOf": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Round Off"
+     },
+     "subtotal": {
+      "anyOf": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Subtotal"
+     },
+     "total_cgst": {
+      "anyOf": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Total Cgst"
+     },
+     "total_discount": {
+      "anyOf": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Total Discount"
+     },
+     "total_discount_2": {
+      "anyOf": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Total Discount 2"
+     },
+     "total_gst": {
+      "anyOf": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Total Gst"
+     },
+     "total_igst": {
+      "anyOf": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Total Igst"
+     },
+     "total_sgst": {
+      "anyOf": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Total Sgst"
+     }
+    },
+    "title": "DraftTotals",
     "type": "object"
    },
    "ExtractionJobBrief": {
@@ -998,6 +1770,19 @@
    },
    "Finish": {
     "properties": {
+     "cost_usd": {
+      "anyOf": [
+       {
+        "maximum": 100.0,
+        "minimum": 0.0,
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Cost Usd"
+     },
      "error": {
       "anyOf": [
        {
@@ -1021,6 +1806,18 @@
        }
       ],
       "title": "Input Tokens"
+     },
+     "model": {
+      "anyOf": [
+       {
+        "maxLength": 100,
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Model"
      },
      "output_tokens": {
       "anyOf": [
@@ -1412,6 +2209,21 @@
       ],
       "title": "Discount Pct"
      },
+     "discount_saved_as": {
+      "anyOf": [
+       {
+        "enum": [
+         "amount",
+         "percentage"
+        ],
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Discount Saved As"
+     },
      "expiry": {
       "anyOf": [
        {
@@ -1605,11 +2417,65 @@
     "title": "MoveInvoiceRequest",
     "type": "object"
    },
+   "RenameLineRequest": {
+    "properties": {
+     "master_id": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Master Id"
+     },
+     "product_name": {
+      "title": "Product Name",
+      "type": "string"
+     }
+    },
+    "required": [
+     "product_name"
+    ],
+    "title": "RenameLineRequest",
+    "type": "object"
+   },
    "Reserve": {
+    "description": "One target: a bill (`log_id`), or since DAS-161 a master to check or an unverified shop product to match.",
     "properties": {
      "log_id": {
-      "title": "Log Id",
-      "type": "integer"
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Log Id"
+     },
+     "master_id": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Master Id"
+     },
+     "product_id": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Product Id"
      },
      "provider": {
       "title": "Provider",
@@ -1617,7 +2483,6 @@
      }
     },
     "required": [
-     "log_id",
      "provider"
     ],
     "title": "Reserve",
@@ -1657,6 +2522,52 @@
     "title": "RevalidateResult",
     "type": "object"
    },
+   "SaleDefaultDiscount": {
+    "properties": {
+     "type": {
+      "title": "Type",
+      "type": "string"
+     },
+     "value": {
+      "title": "Value",
+      "type": "number"
+     }
+    },
+    "required": [
+     "type",
+     "value"
+    ],
+    "title": "SaleDefaultDiscount",
+    "type": "object"
+   },
+   "SaleDefaultsRequest": {
+    "description": "DAS-229: what a shop remembers for a medicine. A field left out keeps what is saved; a null clears it.",
+    "properties": {
+     "discount": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/SaleDefaultDiscount"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "mrp": {
+      "anyOf": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Mrp"
+     }
+    },
+    "title": "SaleDefaultsRequest",
+    "type": "object"
+   },
    "SaleLineItemIn": {
     "properties": {
      "discount": {
@@ -1688,6 +2599,21 @@
        }
       ],
       "title": "Rate"
+     },
+     "unit": {
+      "anyOf": [
+       {
+        "enum": [
+         "pack",
+         "loose"
+        ],
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Unit"
      }
     },
     "required": [
@@ -1737,6 +2663,17 @@
       ],
       "title": "Buyer Phone"
      },
+     "customer_id": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Customer Id"
+     },
      "discount": {
       "anyOf": [
        {
@@ -1780,6 +2717,17 @@
        }
       ],
       "title": "Payment Mode"
+     },
+     "prescription_id": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Prescription Id"
      },
      "sale_date": {
       "anyOf": [
@@ -1848,6 +2796,65 @@
     "title": "SaveInvoiceRequest",
     "type": "object"
    },
+   "SetPasswordBody": {
+    "properties": {
+     "new_password": {
+      "minLength": 8,
+      "title": "New Password",
+      "type": "string"
+     }
+    },
+    "required": [
+     "new_password"
+    ],
+    "title": "SetPasswordBody",
+    "type": "object"
+   },
+   "SetStockRequest": {
+    "description": "DAS-172: the shopkeeper's stock count for a product, exactly one of packs or whole units (units only\nfor a product sold loose). `note` is optional and never required by the phone.",
+    "properties": {
+     "note": {
+      "anyOf": [
+       {
+        "maxLength": 200,
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Note"
+     },
+     "quantity_on_hand": {
+      "anyOf": [
+       {
+        "maximum": 1000000.0,
+        "minimum": 0.0,
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Quantity On Hand"
+     },
+     "units_on_hand": {
+      "anyOf": [
+       {
+        "maximum": 100000000.0,
+        "minimum": 0.0,
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Units On Hand"
+     }
+    },
+    "title": "SetStockRequest",
+    "type": "object"
+   },
    "ShopDraft": {
     "description": "DAS-153: the shop's unsaved corrections, as the last phone to send them left them. `stale`: the\nread has changed since (our team corrected or re-read it); its save is refused until the shop keeps\nthe corrections on purpose (PUT with `rebase`) or drops them.",
     "properties": {
@@ -1861,7 +2868,7 @@
       "type": "string"
      },
      "invoice": {
-      "$ref": "#/components/schemas/InvoiceIn"
+      "$ref": "#/components/schemas/DraftInvoiceIn"
      },
      "issues": {
       "default": [],
@@ -1953,6 +2960,18 @@
       ],
       "title": "Phone"
      },
+     "referral_code": {
+      "anyOf": [
+       {
+        "maxLength": 40,
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Referral Code"
+     },
      "tenant_name": {
       "minLength": 1,
       "title": "Tenant Name",
@@ -1982,6 +3001,17 @@
         "type": "null"
        }
       ]
+     },
+     "referral": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Referral"
      },
      "token_type": {
       "default": "bearer",
@@ -2243,7 +3273,7 @@
      "schedule": {
       "anyOf": [
        {
-        "pattern": "^(H|H1)?$",
+        "pattern": "^(H|H1|X)?$",
         "type": "string"
        },
        {
@@ -2338,6 +3368,17 @@
      "field": {
       "title": "Field",
       "type": "string"
+     },
+     "gap": {
+      "anyOf": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Gap"
      },
      "message": {
       "title": "Message",
@@ -2459,8 +3500,8 @@
       "anyOf": [
        {
         "enum": [
-         "percentage",
-         "amount"
+         "amount",
+         "percentage"
         ],
         "type": "string"
        },
@@ -2918,6 +3959,479 @@
     ]
    }
   },
+  "/admin/agent-proposals": {
+   "get": {
+    "operationId": "agent_proposals_list_admin_agent_proposals_get",
+    "parameters": [
+     {
+      "in": "query",
+      "name": "kind",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Kind"
+      }
+     },
+     {
+      "in": "query",
+      "name": "status",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Status"
+      }
+     },
+     {
+      "in": "query",
+      "name": "master_id",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "integer"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Master Id"
+      }
+     },
+     {
+      "in": "query",
+      "name": "limit",
+      "required": false,
+      "schema": {
+       "default": 50,
+       "title": "Limit",
+       "type": "integer"
+      }
+     },
+     {
+      "in": "query",
+      "name": "offset",
+      "required": false,
+      "schema": {
+       "default": 0,
+       "title": "Offset",
+       "type": "integer"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "security": [
+     {
+      "HTTPBearer": []
+     }
+    ],
+    "summary": "Agent Proposals List",
+    "tags": [
+     "admin"
+    ]
+   }
+  },
+  "/admin/agent-proposals/{proposal_id}/accept": {
+   "post": {
+    "description": "A fact answers as the master PATCH does, a new master as the verify resolve does, plus `proposal`.",
+    "operationId": "agent_proposal_accept_admin_agent_proposals__proposal_id__accept_post",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "proposal_id",
+      "required": true,
+      "schema": {
+       "title": "Proposal Id",
+       "type": "integer"
+      }
+     },
+     {
+      "in": "query",
+      "name": "dry_run",
+      "required": false,
+      "schema": {
+       "default": false,
+       "title": "Dry Run",
+       "type": "boolean"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "security": [
+     {
+      "HTTPBearer": []
+     }
+    ],
+    "summary": "Agent Proposal Accept",
+    "tags": [
+     "admin"
+    ]
+   }
+  },
+  "/admin/agent-proposals/{proposal_id}/reject": {
+   "post": {
+    "operationId": "agent_proposal_reject_admin_agent_proposals__proposal_id__reject_post",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "proposal_id",
+      "required": true,
+      "schema": {
+       "title": "Proposal Id",
+       "type": "integer"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "security": [
+     {
+      "HTTPBearer": []
+     }
+    ],
+    "summary": "Agent Proposal Reject",
+    "tags": [
+     "admin"
+    ]
+   }
+  },
+  "/admin/agent-proposals/{proposal_id}/undo": {
+   "post": {
+    "operationId": "agent_proposal_undo_admin_agent_proposals__proposal_id__undo_post",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "proposal_id",
+      "required": true,
+      "schema": {
+       "title": "Proposal Id",
+       "type": "integer"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "security": [
+     {
+      "HTTPBearer": []
+     }
+    ],
+    "summary": "Agent Proposal Undo",
+    "tags": [
+     "admin"
+    ]
+   }
+  },
+  "/admin/agent/requeue/{log_id}": {
+   "post": {
+    "description": "DAS-155: put a bill the agent tried back in its queue (no new read, no model call). 404 unknown;\n409 `not_pending` when it is not waiting for review, `not_tried` when it is already open to the agent.",
+    "operationId": "agent_requeue_admin_agent_requeue__log_id__post",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "log_id",
+      "required": true,
+      "schema": {
+       "title": "Log Id",
+       "type": "integer"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "security": [
+     {
+      "HTTPBearer": []
+     }
+    ],
+    "summary": "Agent Requeue",
+    "tags": [
+     "admin"
+    ]
+   }
+  },
+  "/admin/agent/runs": {
+   "get": {
+    "description": "The agent's live runs for the AdminAgent tab (DAS-145/147): fixed, partly_fixed or not_applied\n(\"failed\" is kept as an alias of not_applied), newest first.",
+    "operationId": "agent_runs_admin_agent_runs_get",
+    "parameters": [
+     {
+      "in": "query",
+      "name": "outcome",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "pattern": "^(fixed|partly_fixed|not_applied|failed|applied)(,(fixed|partly_fixed|not_applied|failed|applied))*$",
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Outcome"
+      }
+     },
+     {
+      "in": "query",
+      "name": "tenant_id",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "integer"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Tenant Id"
+      }
+     },
+     {
+      "in": "query",
+      "name": "from",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "format": "date",
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "From"
+      }
+     },
+     {
+      "in": "query",
+      "name": "to",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "format": "date",
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "To"
+      }
+     },
+     {
+      "in": "query",
+      "name": "limit",
+      "required": false,
+      "schema": {
+       "default": 50,
+       "maximum": 200,
+       "minimum": 1,
+       "title": "Limit",
+       "type": "integer"
+      }
+     },
+     {
+      "in": "query",
+      "name": "offset",
+      "required": false,
+      "schema": {
+       "default": 0,
+       "minimum": 0,
+       "title": "Offset",
+       "type": "integer"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "security": [
+     {
+      "HTTPBearer": []
+     }
+    ],
+    "summary": "Agent Runs",
+    "tags": [
+     "admin"
+    ]
+   }
+  },
+  "/admin/agent/send-reasons": {
+   "get": {
+    "description": "DAS-192: what an admin may send a bill to the agent for, and the fields each lets the agent change.",
+    "operationId": "agent_send_reasons_admin_agent_send_reasons_get",
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      },
+      "description": "Successful Response"
+     }
+    },
+    "security": [
+     {
+      "HTTPBearer": []
+     }
+    ],
+    "summary": "Agent Send Reasons",
+    "tags": [
+     "admin"
+    ]
+   }
+  },
+  "/admin/app-version-policy": {
+   "get": {
+    "description": "DAS-190: every platform's gate as saved, one item per platform even when unset, and the builds in use.",
+    "operationId": "get_app_version_policies_admin_app_version_policy_get",
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      },
+      "description": "Successful Response"
+     }
+    },
+    "security": [
+     {
+      "HTTPBearer": []
+     }
+    ],
+    "summary": "Get App Version Policies",
+    "tags": [
+     "admin"
+    ]
+   }
+  },
   "/admin/app-version-policy/{platform}": {
    "patch": {
     "description": "DAS-74: `{min_build, hard_block_below_build?, message?}` \u2014 the only way this changes, ever;\nnever tied to a deploy. Takes effect for every process within `version_gate._TTL_SECONDS`, and\nat once for whichever process handles this request.",
@@ -2971,6 +4485,64 @@
      }
     ],
     "summary": "Set App Version Policy",
+    "tags": [
+     "admin"
+    ]
+   }
+  },
+  "/admin/app-version-policy/{platform}/history": {
+   "get": {
+    "description": "DAS-190: the gate's changes, newest first, before and after.",
+    "operationId": "app_version_policy_history_admin_app_version_policy__platform__history_get",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "platform",
+      "required": true,
+      "schema": {
+       "title": "Platform",
+       "type": "string"
+      }
+     },
+     {
+      "in": "query",
+      "name": "limit",
+      "required": false,
+      "schema": {
+       "default": 20,
+       "maximum": 100,
+       "minimum": 1,
+       "title": "Limit",
+       "type": "integer"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "security": [
+     {
+      "HTTPBearer": []
+     }
+    ],
+    "summary": "App Version Policy History",
     "tags": [
      "admin"
     ]
@@ -3242,6 +4814,70 @@
      }
     ],
     "summary": "Get Extraction Log",
+    "tags": [
+     "admin"
+    ]
+   }
+  },
+  "/admin/extraction-logs/{log_id}/delete-bill": {
+   "post": {
+    "description": "Delete the bill saved from this read, as the shop's own delete does (stock reversed), and\ndiscard the read -> `{id, invoice_id, deleted_at}`. 409 `not saved` | `in flight` | `already merged`\n| `already discarded` | `held_by_other` | `a line points at another shop's stock`; stock already sold:\n`{reason: \"stock_sold\", message, batches, duplicate_of}`, and `{\"sold_to_zero\": true}` then deletes with\nthose batches set to 0 (`zeroed` in the answer and the event). `{\"keep_read\": true}`: the bill goes but the\nread stays live and back in review (admin unsave), so it can be merged; `read_kept` says which.",
+    "operationId": "delete_saved_bill_admin_extraction_logs__log_id__delete_bill_post",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "log_id",
+      "required": true,
+      "schema": {
+       "title": "Log Id",
+       "type": "integer"
+      }
+     }
+    ],
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "anyOf": [
+         {
+          "additionalProperties": true,
+          "type": "object"
+         },
+         {
+          "type": "null"
+         }
+        ],
+        "title": "Body"
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "security": [
+     {
+      "HTTPBearer": []
+     }
+    ],
+    "summary": "Delete Saved Bill",
     "tags": [
      "admin"
     ]
@@ -3616,6 +5252,64 @@
      }
     ],
     "summary": "Rotate Extraction Log Photo",
+    "tags": [
+     "admin"
+    ]
+   }
+  },
+  "/admin/extraction-logs/{log_id}/send-to-agent": {
+   "post": {
+    "description": "DAS-192: any finished bill, clean or saved included, into the agent's queue with `{reason}` from\n/agent/send-reasons. 404 unknown; 409 not_finished, shop_draft, held_by_other, already_sent; 422 unknown_reason.",
+    "operationId": "agent_send_admin_extraction_logs__log_id__send_to_agent_post",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "log_id",
+      "required": true,
+      "schema": {
+       "title": "Log Id",
+       "type": "integer"
+      }
+     }
+    ],
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "additionalProperties": true,
+        "title": "Body",
+        "type": "object"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "security": [
+     {
+      "HTTPBearer": []
+     }
+    ],
+    "summary": "Agent Send",
     "tags": [
      "admin"
     ]
@@ -4015,6 +5709,38 @@
      },
      {
       "in": "query",
+      "name": "check_state",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Check State"
+      }
+     },
+     {
+      "in": "query",
+      "name": "missing",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Missing"
+      }
+     },
+     {
+      "in": "query",
       "name": "limit",
       "required": false,
       "schema": {
@@ -4094,6 +5820,16 @@
       "schema": {
        "default": false,
        "title": "Dry Run",
+       "type": "boolean"
+      }
+     },
+     {
+      "in": "query",
+      "name": "merge_anyway",
+      "required": false,
+      "schema": {
+       "default": false,
+       "title": "Merge Anyway",
        "type": "boolean"
       }
      }
@@ -4305,9 +6041,110 @@
     ]
    }
   },
+  "/admin/master-products/{master_id}/check-again": {
+   "post": {
+    "description": "DAS-215: send a checked master back to the agent (its next `masters` run). 404 unknown; 409 `not_checked`\n(already waiting) or `open_proposals` (decide those first). Answers the master as its detail page does.",
+    "operationId": "master_product_check_again_admin_master_products__master_id__check_again_post",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "master_id",
+      "required": true,
+      "schema": {
+       "title": "Master Id",
+       "type": "integer"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "security": [
+     {
+      "HTTPBearer": []
+     }
+    ],
+    "summary": "Master Product Check Again",
+    "tags": [
+     "admin"
+    ]
+   }
+  },
+  "/admin/master-products/{master_id}/not-duplicate/{other_id}": {
+   "post": {
+    "description": "DAS-159: the two are different products; \"looks like another\" stops pairing them.",
+    "operationId": "master_product_not_duplicate_admin_master_products__master_id__not_duplicate__other_id__post",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "master_id",
+      "required": true,
+      "schema": {
+       "title": "Master Id",
+       "type": "integer"
+      }
+     },
+     {
+      "in": "path",
+      "name": "other_id",
+      "required": true,
+      "schema": {
+       "title": "Other Id",
+       "type": "integer"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "security": [
+     {
+      "HTTPBearer": []
+     }
+    ],
+    "summary": "Master Product Not Duplicate",
+    "tags": [
+     "admin"
+    ]
+   }
+  },
   "/admin/product-verifications": {
    "get": {
-    "description": "Unverified shop products (an item's id is the product's), oldest first, or ranked by `q`\n(fuzzy on the name) with `hsn`/`mrp`. `risk` and `origin` (bill|shop) repeat.",
+    "description": "Unverified shop products (an item's id is the product's), oldest first, or ranked by `q`\n(fuzzy on the name) with `hsn`/`mrp`; `sort=name` puts them A to Z by name instead (DAS-171).\n`risk` and `origin` (bill|shop) repeat.",
     "operationId": "product_verification_list_admin_product_verifications_get",
     "parameters": [
      {
@@ -4446,6 +6283,22 @@
      },
      {
       "in": "query",
+      "name": "sort",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Sort"
+      }
+     },
+     {
+      "in": "query",
       "name": "limit",
       "required": false,
       "schema": {
@@ -4557,7 +6410,29 @@
   },
   "/admin/product-verifications/count": {
    "get": {
+    "description": "Open items by risk; `origin` (bill|shop, repeats) narrows the count to match a filtered list (DAS-171).",
     "operationId": "product_verification_count_admin_product_verifications_count_get",
+    "parameters": [
+     {
+      "in": "query",
+      "name": "origin",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "items": {
+          "type": "string"
+         },
+         "type": "array"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Origin"
+      }
+     }
+    ],
     "responses": {
      "200": {
       "content": {
@@ -4566,6 +6441,16 @@
        }
       },
       "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
      }
     },
     "security": [
@@ -5255,6 +7140,215 @@
     ]
    }
   },
+  "/admin/sales": {
+   "get": {
+    "description": "DAS-179: one page of every shop's sales, newest made first: `{items, total, limit, offset}`. The dates\nfilter the bill's own date, inclusive.",
+    "operationId": "list_sales_admin_admin_sales_get",
+    "parameters": [
+     {
+      "in": "query",
+      "name": "tenant_id",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "integer"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Tenant Id"
+      }
+     },
+     {
+      "in": "query",
+      "name": "start_date",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "format": "date",
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Start Date"
+      }
+     },
+     {
+      "in": "query",
+      "name": "end_date",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "format": "date",
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "End Date"
+      }
+     },
+     {
+      "in": "query",
+      "name": "limit",
+      "required": false,
+      "schema": {
+       "default": 100,
+       "title": "Limit",
+       "type": "integer"
+      }
+     },
+     {
+      "in": "query",
+      "name": "offset",
+      "required": false,
+      "schema": {
+       "default": 0,
+       "title": "Offset",
+       "type": "integer"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "security": [
+     {
+      "HTTPBearer": []
+     }
+    ],
+    "summary": "List Sales Admin",
+    "tags": [
+     "admin"
+    ]
+   }
+  },
+  "/admin/sales/{sale_id}": {
+   "get": {
+    "description": "DAS-179: any shop's sale, as the shop's GET /sales/{id} body plus tenant_id, tenant_name, created_at and\nvoice_order_id. 404 `sale not found`.",
+    "operationId": "get_sale_admin_admin_sales__sale_id__get",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "sale_id",
+      "required": true,
+      "schema": {
+       "title": "Sale Id",
+       "type": "integer"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "security": [
+     {
+      "HTTPBearer": []
+     }
+    ],
+    "summary": "Get Sale Admin",
+    "tags": [
+     "admin"
+    ]
+   }
+  },
+  "/admin/sales/{sale_id}/delete": {
+   "post": {
+    "description": "DAS-220: delete any shop's sale; its stock goes back. `?dry_run=true` returns `{dry_run, stock_returned,\nvoice_order_id}` and writes nothing. 404/409 carry `{detail: {reason, message}}`; the delete is logged.",
+    "operationId": "delete_sale_admin_admin_sales__sale_id__delete_post",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "sale_id",
+      "required": true,
+      "schema": {
+       "title": "Sale Id",
+       "type": "integer"
+      }
+     },
+     {
+      "in": "query",
+      "name": "dry_run",
+      "required": false,
+      "schema": {
+       "default": false,
+       "title": "Dry Run",
+       "type": "boolean"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "security": [
+     {
+      "HTTPBearer": []
+     }
+    ],
+    "summary": "Delete Sale Admin",
+    "tags": [
+     "admin"
+    ]
+   }
+  },
   "/admin/sessions/revoke-all": {
    "post": {
     "description": "Incident switch: every admin token issued so far stops working, the caller's too.\nShop sessions are untouched. Sign in again a second later.",
@@ -5710,6 +7804,57 @@
      }
     ],
     "summary": "Storefront Publish",
+    "tags": [
+     "admin"
+    ]
+   }
+  },
+  "/admin/users/{user_id}/password": {
+   "post": {
+    "description": "DAS-205: set one user's password; signs that user out everywhere. Nothing comes back.",
+    "operationId": "set_user_password_admin_users__user_id__password_post",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "user_id",
+      "required": true,
+      "schema": {
+       "title": "User Id",
+       "type": "integer"
+      }
+     }
+    ],
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/SetPasswordBody"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "204": {
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "security": [
+     {
+      "HTTPBearer": []
+     }
+    ],
+    "summary": "Set User Password",
     "tags": [
      "admin"
     ]
@@ -6259,6 +8404,74 @@
     ]
    }
   },
+  "/agent/calls/{call_id}/apply": {
+   "post": {
+    "operationId": "agent_apply_agent_calls__call_id__apply_post",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "call_id",
+      "required": true,
+      "schema": {
+       "title": "Call Id",
+       "type": "integer"
+      }
+     },
+     {
+      "in": "header",
+      "name": "x-agent-key",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "X-Agent-Key"
+      }
+     }
+    ],
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "additionalProperties": true,
+        "title": "Body",
+        "type": "object"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Agent Apply",
+    "tags": [
+     "agent"
+    ]
+   }
+  },
   "/agent/calls/{call_id}/bill": {
    "get": {
     "operationId": "agent_bill_agent_calls__call_id__bill_get",
@@ -6381,6 +8594,142 @@
     ]
    }
   },
+  "/agent/calls/{call_id}/master": {
+   "post": {
+    "operationId": "agent_check_master_agent_calls__call_id__master_post",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "call_id",
+      "required": true,
+      "schema": {
+       "title": "Call Id",
+       "type": "integer"
+      }
+     },
+     {
+      "in": "header",
+      "name": "x-agent-key",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "X-Agent-Key"
+      }
+     }
+    ],
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "additionalProperties": true,
+        "title": "Body",
+        "type": "object"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Agent Check Master",
+    "tags": [
+     "agent"
+    ]
+   }
+  },
+  "/agent/calls/{call_id}/product": {
+   "post": {
+    "operationId": "agent_match_product_agent_calls__call_id__product_post",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "call_id",
+      "required": true,
+      "schema": {
+       "title": "Call Id",
+       "type": "integer"
+      }
+     },
+     {
+      "in": "header",
+      "name": "x-agent-key",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "X-Agent-Key"
+      }
+     }
+    ],
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "additionalProperties": true,
+        "title": "Body",
+        "type": "object"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Agent Match Product",
+    "tags": [
+     "agent"
+    ]
+   }
+  },
   "/agent/calls/{call_id}/proposal": {
    "post": {
     "operationId": "agent_proposal_agent_calls__call_id__proposal_post",
@@ -6444,6 +8793,124 @@
      }
     },
     "summary": "Agent Proposal",
+    "tags": [
+     "agent"
+    ]
+   }
+  },
+  "/agent/masters/queue": {
+   "get": {
+    "operationId": "agent_masters_queue_agent_masters_queue_get",
+    "parameters": [
+     {
+      "in": "query",
+      "name": "limit",
+      "required": false,
+      "schema": {
+       "default": 20,
+       "maximum": 100,
+       "minimum": 1,
+       "title": "Limit",
+       "type": "integer"
+      }
+     },
+     {
+      "in": "header",
+      "name": "x-agent-key",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "X-Agent-Key"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Agent Masters Queue",
+    "tags": [
+     "agent"
+    ]
+   }
+  },
+  "/agent/products/queue": {
+   "get": {
+    "operationId": "agent_products_queue_agent_products_queue_get",
+    "parameters": [
+     {
+      "in": "query",
+      "name": "limit",
+      "required": false,
+      "schema": {
+       "default": 20,
+       "maximum": 100,
+       "minimum": 1,
+       "title": "Limit",
+       "type": "integer"
+      }
+     },
+     {
+      "in": "header",
+      "name": "x-agent-key",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "X-Agent-Key"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Agent Products Queue",
     "tags": [
      "agent"
     ]
@@ -6656,6 +9123,645 @@
     "summary": "Signup",
     "tags": [
      "auth"
+    ]
+   }
+  },
+  "/catalog/suggest": {
+   "get": {
+    "operationId": "suggest_names_catalog_suggest_get",
+    "parameters": [
+     {
+      "description": "what the shop has typed so far",
+      "in": "query",
+      "name": "q",
+      "required": false,
+      "schema": {
+       "default": "",
+       "description": "what the shop has typed so far",
+       "maxLength": 100,
+       "title": "Q",
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "security": [
+     {
+      "HTTPBearer": []
+     }
+    ],
+    "summary": "Suggest Names",
+    "tags": [
+     "catalog"
+    ]
+   }
+  },
+  "/customers": {
+   "get": {
+    "operationId": "list_customers_customers_get",
+    "parameters": [
+     {
+      "description": "a prefix of the name or the phone",
+      "in": "query",
+      "name": "q",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "maxLength": 100,
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "description": "a prefix of the name or the phone",
+       "title": "Q"
+      }
+     },
+     {
+      "in": "query",
+      "name": "limit",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "maximum": 200,
+         "minimum": 1,
+         "type": "integer"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Limit"
+      }
+     },
+     {
+      "description": "the last row's name, with after_id",
+      "in": "query",
+      "name": "after_name",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "description": "the last row's name, with after_id",
+       "title": "After Name"
+      }
+     },
+     {
+      "in": "query",
+      "name": "after_id",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "minimum": 1,
+         "type": "integer"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "After Id"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "security": [
+     {
+      "HTTPBearer": []
+     }
+    ],
+    "summary": "List Customers",
+    "tags": [
+     "customers"
+    ]
+   },
+   "post": {
+    "operationId": "create_customer_customers_post",
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/CustomerIn"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "security": [
+     {
+      "HTTPBearer": []
+     }
+    ],
+    "summary": "Create Customer",
+    "tags": [
+     "customers"
+    ]
+   }
+  },
+  "/customers/{customer_id}": {
+   "get": {
+    "operationId": "get_customer_customers__customer_id__get",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "customer_id",
+      "required": true,
+      "schema": {
+       "title": "Customer Id",
+       "type": "integer"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "security": [
+     {
+      "HTTPBearer": []
+     }
+    ],
+    "summary": "Get Customer",
+    "tags": [
+     "customers"
+    ]
+   },
+   "patch": {
+    "operationId": "update_customer_customers__customer_id__patch",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "customer_id",
+      "required": true,
+      "schema": {
+       "title": "Customer Id",
+       "type": "integer"
+      }
+     }
+    ],
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/CustomerIn"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "security": [
+     {
+      "HTTPBearer": []
+     }
+    ],
+    "summary": "Update Customer",
+    "tags": [
+     "customers"
+    ]
+   }
+  },
+  "/customers/{customer_id}/prescriptions": {
+   "get": {
+    "operationId": "customer_prescriptions_customers__customer_id__prescriptions_get",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "customer_id",
+      "required": true,
+      "schema": {
+       "title": "Customer Id",
+       "type": "integer"
+      }
+     },
+     {
+      "in": "query",
+      "name": "limit",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "maximum": 200,
+         "minimum": 1,
+         "type": "integer"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Limit"
+      }
+     },
+     {
+      "in": "query",
+      "name": "before_id",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "minimum": 1,
+         "type": "integer"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Before Id"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "security": [
+     {
+      "HTTPBearer": []
+     }
+    ],
+    "summary": "Customer Prescriptions",
+    "tags": [
+     "customers"
+    ]
+   },
+   "post": {
+    "operationId": "add_prescription_customers__customer_id__prescriptions_post",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "customer_id",
+      "required": true,
+      "schema": {
+       "title": "Customer Id",
+       "type": "integer"
+      }
+     }
+    ],
+    "requestBody": {
+     "content": {
+      "multipart/form-data": {
+       "schema": {
+        "$ref": "#/components/schemas/Body_add_prescription_customers__customer_id__prescriptions_post"
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "security": [
+     {
+      "HTTPBearer": []
+     }
+    ],
+    "summary": "Add Prescription",
+    "tags": [
+     "customers"
+    ]
+   }
+  },
+  "/customers/{customer_id}/prescriptions/{prescription_id}": {
+   "delete": {
+    "operationId": "delete_prescription_customers__customer_id__prescriptions__prescription_id__delete",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "customer_id",
+      "required": true,
+      "schema": {
+       "title": "Customer Id",
+       "type": "integer"
+      }
+     },
+     {
+      "in": "path",
+      "name": "prescription_id",
+      "required": true,
+      "schema": {
+       "title": "Prescription Id",
+       "type": "integer"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "security": [
+     {
+      "HTTPBearer": []
+     }
+    ],
+    "summary": "Delete Prescription",
+    "tags": [
+     "customers"
+    ]
+   },
+   "get": {
+    "description": "Just this prescription: what a bill's \"prescription attached\" opens (the bill carries customer_id and\nprescription_id).",
+    "operationId": "one_prescription_customers__customer_id__prescriptions__prescription_id__get",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "customer_id",
+      "required": true,
+      "schema": {
+       "title": "Customer Id",
+       "type": "integer"
+      }
+     },
+     {
+      "in": "path",
+      "name": "prescription_id",
+      "required": true,
+      "schema": {
+       "title": "Prescription Id",
+       "type": "integer"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "security": [
+     {
+      "HTTPBearer": []
+     }
+    ],
+    "summary": "One Prescription",
+    "tags": [
+     "customers"
+    ]
+   }
+  },
+  "/customers/{customer_id}/sales": {
+   "get": {
+    "operationId": "customer_sales_customers__customer_id__sales_get",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "customer_id",
+      "required": true,
+      "schema": {
+       "title": "Customer Id",
+       "type": "integer"
+      }
+     },
+     {
+      "description": "rows per page; leave out for the whole list",
+      "in": "query",
+      "name": "limit",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "maximum": 200,
+         "minimum": 1,
+         "type": "integer"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "description": "rows per page; leave out for the whole list",
+       "title": "Limit"
+      }
+     },
+     {
+      "description": "the last row's date, with before_id",
+      "in": "query",
+      "name": "before_date",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "format": "date-time",
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "description": "the last row's date, with before_id",
+       "title": "Before Date"
+      }
+     },
+     {
+      "description": "the last row's id, with before_date",
+      "in": "query",
+      "name": "before_id",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "minimum": 1,
+         "type": "integer"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "description": "the last row's id, with before_date",
+       "title": "Before Id"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "security": [
+     {
+      "HTTPBearer": []
+     }
+    ],
+    "summary": "Customer Sales",
+    "tags": [
+     "customers"
     ]
    }
   },
@@ -7337,9 +10443,279 @@
     ]
    }
   },
+  "/inventory/products/{product_id}/batches": {
+   "post": {
+    "description": "DAS-231: another batch of a medicine the shop already has, with its opening quantity. 404 another shop's\nmedicine; 409 `batch_exists` for the same batch number; 422 `bad_expiry`.",
+    "operationId": "add_batch_inventory_products__product_id__batches_post",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "product_id",
+      "required": true,
+      "schema": {
+       "title": "Product Id",
+       "type": "integer"
+      }
+     }
+    ],
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/AddBatchRequest"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "201": {
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "security": [
+     {
+      "HTTPBearer": []
+     }
+    ],
+    "summary": "Add Batch",
+    "tags": [
+     "inventory"
+    ]
+   }
+  },
+  "/inventory/products/{product_id}/batches/{batch_id}/add-stock": {
+   "post": {
+    "description": "DAS-231: add `quantity` (> 0, packs) to one existing batch; its expiry, MRP and rate stay. 404 for another\nshop's medicine or a batch of another medicine; 422 `bad_quantity`.",
+    "operationId": "add_batch_stock_inventory_products__product_id__batches__batch_id__add_stock_post",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "product_id",
+      "required": true,
+      "schema": {
+       "title": "Product Id",
+       "type": "integer"
+      }
+     },
+     {
+      "in": "path",
+      "name": "batch_id",
+      "required": true,
+      "schema": {
+       "title": "Batch Id",
+       "type": "integer"
+      }
+     }
+    ],
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/AddStockRequest"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "security": [
+     {
+      "HTTPBearer": []
+     }
+    ],
+    "summary": "Add Batch Stock",
+    "tags": [
+     "inventory"
+    ]
+   }
+  },
+  "/inventory/products/{product_id}/sale-defaults": {
+   "delete": {
+    "operationId": "delete_sale_defaults_inventory_products__product_id__sale_defaults_delete",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "product_id",
+      "required": true,
+      "schema": {
+       "title": "Product Id",
+       "type": "integer"
+      }
+     }
+    ],
+    "responses": {
+     "204": {
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "security": [
+     {
+      "HTTPBearer": []
+     }
+    ],
+    "summary": "Delete Sale Defaults",
+    "tags": [
+     "inventory"
+    ]
+   },
+   "put": {
+    "operationId": "put_sale_defaults_inventory_products__product_id__sale_defaults_put",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "product_id",
+      "required": true,
+      "schema": {
+       "title": "Product Id",
+       "type": "integer"
+      }
+     }
+    ],
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/SaleDefaultsRequest"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "security": [
+     {
+      "HTTPBearer": []
+     }
+    ],
+    "summary": "Put Sale Defaults",
+    "tags": [
+     "inventory"
+    ]
+   }
+  },
+  "/inventory/products/{product_id}/stock": {
+   "patch": {
+    "description": "DAS-172: the shopkeeper sets a product's stock count: exactly one of `quantity_on_hand` (packs) or\n`units_on_hand` (whole units, a product sold loose only), optional `note`; 422 `bad_quantity` otherwise.\nNever below 0; every edit is kept (who, when, from, to).",
+    "operationId": "set_product_stock_inventory_products__product_id__stock_patch",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "product_id",
+      "required": true,
+      "schema": {
+       "title": "Product Id",
+       "type": "integer"
+      }
+     }
+    ],
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/SetStockRequest"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "security": [
+     {
+      "HTTPBearer": []
+     }
+    ],
+    "summary": "Set Product Stock",
+    "tags": [
+     "inventory"
+    ]
+   }
+  },
   "/invoices": {
    "get": {
-    "description": "`date_basis=uploaded` filters start_date/end_date by the day the bill was uploaded (India time).",
+    "description": "`date_basis=uploaded` filters start_date/end_date by the day the bill was uploaded (India time). `limit`\n(and `before_date`/`before_id` for the next page) page it newest first; without them it is the whole list.",
     "operationId": "list_invoices_invoices_get",
     "parameters": [
      {
@@ -7431,6 +10807,64 @@
        "title": "Date Basis",
        "type": "string"
       }
+     },
+     {
+      "description": "rows per page; leave out for the whole list",
+      "in": "query",
+      "name": "limit",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "maximum": 200,
+         "minimum": 1,
+         "type": "integer"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "description": "rows per page; leave out for the whole list",
+       "title": "Limit"
+      }
+     },
+     {
+      "description": "the last row's date, with before_id",
+      "in": "query",
+      "name": "before_date",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "format": "date-time",
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "description": "the last row's date, with before_id",
+       "title": "Before Date"
+      }
+     },
+     {
+      "description": "the last row's id, with before_date",
+      "in": "query",
+      "name": "before_id",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "minimum": 1,
+         "type": "integer"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "description": "the last row's id, with before_date",
+       "title": "Before Id"
+      }
      }
     ],
     "responses": {
@@ -7464,6 +10898,7 @@
     ]
    },
    "post": {
+    "description": "The shop's Save from the review screen: only a clean bill (DAS-180); a flagged one gets 409\n`{detail, error: \"auto_save_only\"}` and saves itself once our team corrects it.",
     "operationId": "save_invoice_invoices_post",
     "requestBody": {
      "content": {
@@ -8386,6 +11821,71 @@
     ]
    }
   },
+  "/invoices/{invoice_id}/lines/{index}": {
+   "patch": {
+    "description": "DAS-223: correct the medicine name of line `index` (0-based, as the detail lists them) on a saved bill.\nAnswers the invoice detail with `linked_to_master` and `master_name` on each line. 409 while the bill is under\nadmin review; 404 for a line that is not this shop's.",
+    "operationId": "rename_line_invoices__invoice_id__lines__index__patch",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "invoice_id",
+      "required": true,
+      "schema": {
+       "title": "Invoice Id",
+       "type": "integer"
+      }
+     },
+     {
+      "in": "path",
+      "name": "index",
+      "required": true,
+      "schema": {
+       "title": "Index",
+       "type": "integer"
+      }
+     }
+    ],
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/RenameLineRequest"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "security": [
+     {
+      "HTTPBearer": []
+     }
+    ],
+    "summary": "Rename Line",
+    "tags": [
+     "invoices"
+    ]
+   }
+  },
   "/invoices/{invoice_id}/unsave": {
    "post": {
     "description": "Send a saved bill back to Check & save, optionally taking its stock out\nof inventory too. `remove_stock` is required: it is the shopkeeper's\ndecision, asked each time.",
@@ -8592,6 +12092,83 @@
        ],
        "title": "End Date"
       }
+     },
+     {
+      "description": "buyer, phone, bill number or medicine name (DAS-194)",
+      "in": "query",
+      "name": "q",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "maxLength": 100,
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "description": "buyer, phone, bill number or medicine name (DAS-194)",
+       "title": "Q"
+      }
+     },
+     {
+      "description": "rows per page; leave out for the whole list",
+      "in": "query",
+      "name": "limit",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "maximum": 200,
+         "minimum": 1,
+         "type": "integer"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "description": "rows per page; leave out for the whole list",
+       "title": "Limit"
+      }
+     },
+     {
+      "description": "the last row's date, with before_id",
+      "in": "query",
+      "name": "before_date",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "format": "date-time",
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "description": "the last row's date, with before_id",
+       "title": "Before Date"
+      }
+     },
+     {
+      "description": "the last row's id, with before_date",
+      "in": "query",
+      "name": "before_id",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "minimum": 1,
+         "type": "integer"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "description": "the last row's id, with before_date",
+       "title": "Before Id"
+      }
      }
     ],
     "responses": {
@@ -8662,6 +12239,133 @@
      }
     ],
     "summary": "Create Sale",
+    "tags": [
+     "sales"
+    ]
+   }
+  },
+  "/sales/day-items": {
+   "get": {
+    "description": "DAS-222: the medicines sold on one day, a page of `{items: [{product_name, batch_no, unit, qty, purchase_rate,\nmrp, profit}], total, limit, offset}`; merged per product, batch and unit; profit null where the batch has no MRP\nor purchase rate. Defined before `/{sale_id}`.",
+    "operationId": "sales_day_items_sales_day_items_get",
+    "parameters": [
+     {
+      "in": "query",
+      "name": "date",
+      "required": true,
+      "schema": {
+       "format": "date",
+       "title": "Date",
+       "type": "string"
+      }
+     },
+     {
+      "in": "query",
+      "name": "limit",
+      "required": false,
+      "schema": {
+       "default": 50,
+       "maximum": 200,
+       "minimum": 1,
+       "title": "Limit",
+       "type": "integer"
+      }
+     },
+     {
+      "in": "query",
+      "name": "offset",
+      "required": false,
+      "schema": {
+       "default": 0,
+       "minimum": 0,
+       "title": "Offset",
+       "type": "integer"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "security": [
+     {
+      "HTTPBearer": []
+     }
+    ],
+    "summary": "Sales Day Items",
+    "tags": [
+     "sales"
+    ]
+   }
+  },
+  "/sales/summary": {
+   "get": {
+    "description": "DAS-222: one row per day with a sale or a purchase bill between the dates (inclusive, the bill's own date),\nsummed in SQL, plus `totals`. One day for the Day page, a month for the dashboard. Defined before `/{sale_id}`.",
+    "operationId": "sales_summary_sales_summary_get",
+    "parameters": [
+     {
+      "in": "query",
+      "name": "start_date",
+      "required": true,
+      "schema": {
+       "format": "date",
+       "title": "Start Date",
+       "type": "string"
+      }
+     },
+     {
+      "in": "query",
+      "name": "end_date",
+      "required": true,
+      "schema": {
+       "format": "date",
+       "title": "End Date",
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "security": [
+     {
+      "HTTPBearer": []
+     }
+    ],
+    "summary": "Sales Summary",
     "tags": [
      "sales"
     ]
@@ -8750,6 +12454,161 @@
      }
     ],
     "summary": "Get Sale Detail",
+    "tags": [
+     "sales"
+    ]
+   },
+   "put": {
+    "description": "DAS-214: replace the bill's lines and fields; it keeps its id and number.",
+    "operationId": "edit_sale_sales__sale_id__put",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "sale_id",
+      "required": true,
+      "schema": {
+       "title": "Sale Id",
+       "type": "integer"
+      }
+     }
+    ],
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/SaleRequest"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "security": [
+     {
+      "HTTPBearer": []
+     }
+    ],
+    "summary": "Edit Sale",
+    "tags": [
+     "sales"
+    ]
+   }
+  },
+  "/sales/{sale_id}/customer": {
+   "patch": {
+    "description": "Attach a customer and one of their prescriptions to a saved bill (null unlinks).",
+    "operationId": "attach_customer_sales__sale_id__customer_patch",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "sale_id",
+      "required": true,
+      "schema": {
+       "title": "Sale Id",
+       "type": "integer"
+      }
+     }
+    ],
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/CustomerLink"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "security": [
+     {
+      "HTTPBearer": []
+     }
+    ],
+    "summary": "Attach Customer",
+    "tags": [
+     "sales"
+    ]
+   }
+  },
+  "/sales/{sale_id}/edits": {
+   "get": {
+    "operationId": "get_sale_edits_sales__sale_id__edits_get",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "sale_id",
+      "required": true,
+      "schema": {
+       "title": "Sale Id",
+       "type": "integer"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "security": [
+     {
+      "HTTPBearer": []
+     }
+    ],
+    "summary": "Get Sale Edits",
     "tags": [
      "sales"
     ]

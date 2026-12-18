@@ -72,6 +72,8 @@ class LineItemForm {
   double? cgstPct;
   double? sgstPct;
   double? igstPct;
+  // Which the printed discount is (DAS-163): carried back out unless the discount was edited.
+  final String? savedDiscountAs;
   // The server's per-unit rate after discount (DAS-136): not on the form,
   // carried back out so the save sends what the server sent.
   double? netRate;
@@ -107,6 +109,7 @@ class LineItemForm {
 
   LineItemForm.fromLineItem(LineItem item)
       : printedDiscount = item.discount,
+        savedDiscountAs = item.discountSavedAs,
         _origDiscountPct = numText(item.discountPct),
         _origDiscountAmount = numText(item.discountAmount),
         cgstPct = item.cgstPct,
@@ -158,6 +161,7 @@ class LineItemForm {
         discount: discountEdited ? null : printedDiscount,
         discountPct: double.tryParse(discountPct.text),
         discountAmount: double.tryParse(discountAmount.text),
+        discountSavedAs: discountEdited ? null : savedDiscountAs,
         gstPct: double.tryParse(gstPct.text),
         cgstPct: cgstPct,
         sgstPct: sgstPct,

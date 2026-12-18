@@ -42,6 +42,24 @@ class AccountInfo {
   /// fails over it.
   final String? referral;
 
+  /// This account with the signup answer's `referral` set (DAS-230). It is not an account field, so it is never read from the
+  /// account object (the drift test would flag it).
+  AccountInfo withReferral(String? referral) => AccountInfo(
+        tenantName: tenantName,
+        gstin: gstin,
+        address: address,
+        email: email,
+        businessType: businessType,
+        dlNo: dlNo,
+        phone: phone,
+        voiceEnabled: voiceEnabled,
+        legal: legal,
+        publicStockUrl: publicStockUrl,
+        publicPosterUrl: publicPosterUrl,
+        referralCode: referralCode,
+        referral: referral,
+      );
+
   AccountInfo({
     required this.tenantName,
     this.gstin,
@@ -73,7 +91,6 @@ class AccountInfo {
             ? json.str('public_poster_url')
             : _posterOf(json.str('public_stock_url')),
         referralCode: json.str('referral_code'),
-        referral: json.str('referral'),
       );
 
   static String? _posterOf(String? stockUrl) =>

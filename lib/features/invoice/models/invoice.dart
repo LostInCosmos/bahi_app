@@ -24,6 +24,9 @@ class LineItem {
   double? discount;
   double? discountPct;
   double? discountAmount;
+  // Which the printed discount is, "amount" or "percentage" (DAS-163): the
+  // server's or an admin's answer, echoed back so a save does not drop it.
+  String? discountSavedAs;
   double? gstPct;
   // cgst_pct/sgst_pct/igst_pct are always server-derived — never edited,
   // captured only so a re-save/revalidate round trip doesn't silently drop
@@ -59,6 +62,7 @@ class LineItem {
     this.discount,
     this.discountPct,
     this.discountAmount,
+    this.discountSavedAs,
     this.gstPct,
     this.cgstPct,
     this.sgstPct,
@@ -84,6 +88,7 @@ class LineItem {
         discount: json.dbl('discount'),
         discountPct: json.dbl('discount_pct'),
         discountAmount: json.dbl('discount_amount'),
+        discountSavedAs: json.str('discount_saved_as'),
         gstPct: json.dbl('gst_pct'),
         cgstPct: json.dbl('cgst_pct'),
         sgstPct: json.dbl('sgst_pct'),
@@ -109,6 +114,7 @@ class LineItem {
         'discount': discount,
         'discount_pct': discountPct,
         'discount_amount': discountAmount,
+        'discount_saved_as': discountSavedAs,
         'gst_pct': gstPct,
         'cgst_pct': cgstPct,
         'sgst_pct': sgstPct,
