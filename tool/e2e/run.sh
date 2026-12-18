@@ -48,7 +48,7 @@ export E2E_CUSTOMERS="${E2E_CUSTOMERS:-1}"   # the server seeds the second shop 
 SERIAL="emulator-5554"
 PACKAGE="com.dastavez.app"
 RUN_DIR="$APP_DIR/build/e2e/$(date +%Y%m%d-%H%M%S)"
-ALL_FLOWS=(flow_01_signup flow_02_photograph flow_03_sell flow_04_export flow_05_logout_login flow_06_folder_upload flow_07_corrections flow_08_sell_loose flow_09_sell_unstocked flow_10_schedule flow_11_blank_subtotal flow_12_home flow_13_stale_removed flow_14_already_saved flow_15_purchases_search flow_16_edit_sale flow_17_customers flow_18_customer_rx flow_19_customers_other_shop flow_20_customer_code flow_21_day_page flow_23_sales_search flow_24_multi_bills)
+ALL_FLOWS=(flow_01_signup flow_02_photograph flow_03_sell flow_04_export flow_05_logout_login flow_06_folder_upload flow_07_corrections flow_08_sell_loose flow_09_sell_unstocked flow_10_schedule flow_11_blank_subtotal flow_12_home flow_13_stale_removed flow_14_already_saved flow_15_purchases_search flow_16_edit_sale flow_17_customers flow_18_customer_rx flow_19_customers_other_shop flow_20_customer_code flow_21_day_page flow_23_sales_search flow_24_multi_bills flow_25_referral)
 FLOWS=("$@"); [ $# -eq 0 ] && FLOWS=("${ALL_FLOWS[@]}")
 
 say() { printf '\n== %s\n' "$*"; }

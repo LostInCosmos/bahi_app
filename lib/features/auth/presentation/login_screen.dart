@@ -29,6 +29,7 @@ class _LoginScreenState extends State<LoginScreen> {
   final _tenantNameController = TextEditingController();
   final _dlNoController = TextEditingController();
   final _phoneController = TextEditingController();
+  final _referralController = TextEditingController();
   final _baseUrlController = TextEditingController(text: ApiClient.instance.baseUrl);
 
   bool _signupMode = false;
@@ -55,6 +56,7 @@ class _LoginScreenState extends State<LoginScreen> {
     _tenantNameController.dispose();
     _dlNoController.dispose();
     _phoneController.dispose();
+    _referralController.dispose();
     _baseUrlController.dispose();
     super.dispose();
   }
@@ -79,6 +81,7 @@ class _LoginScreenState extends State<LoginScreen> {
           businessType: _businessType,
           dlNo: _dlNoController.text,
           phone: _phoneController.text,
+          referralCode: _referralController.text,
         );
       } else {
         account = await ApiClient.instance.login(
@@ -88,6 +91,14 @@ class _LoginScreenState extends State<LoginScreen> {
       }
       if (!mounted) return;
       unawaited(HapticFeedback.mediumImpact());
+      // A code the server did not know never blocks signup (DAS-230): say so
+      // on the screen the shop lands on. The root messenger outlives this screen.
+      if (account?.referral == 'not_found') {
+        ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
+          content: Text('Code not found, you can continue without it'),
+          duration: Duration(seconds: 8),
+        ));
+      }
       if (account?.needsLegalAcceptance == true) {
         // The documents changed since this shop accepted them (DAS-104):
         // accept first, then home. Back cannot skip it.
@@ -252,6 +263,20 @@ class _LoginScreenState extends State<LoginScreen> {
                                       labelText: 'Shop phone (optional)',
                                       prefixIcon: const Icon(Icons.phone_outlined),
                                       errorText: _phoneError,
+                                    ),
+                                  ),
+                                  const SizedBox(height: Spacing.m),
+                                  TextField(
+                                    key: const ValueKey('referral-code'),
+                                    controller: _referralController,
+                                    maxLength: 20,
+                                    textCapitalization: TextCapitalization.characters,
+                                    decoration: const InputDecoration(
+                                      labelText: 'Referral code (optional)',
+                                      helperText: 'Code from the shop that told you about Dastavez',
+                                      helperMaxLines: 2,
+                                      prefixIcon: Icon(Icons.card_giftcard_outlined),
+                                      counterText: '',
                                     ),
                                   ),
                                 ],

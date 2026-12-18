@@ -33,6 +33,15 @@ class AccountInfo {
   /// [publicStockUrl], the same shape the admin panel shows.
   final String? publicPosterUrl;
 
+  /// The shop's own referral code, e.g. `K4PD-7M2` (DAS-230); every shop has
+  /// one from a server that knows referrals, null from an older server.
+  final String? referralCode;
+
+  /// How the code typed at signup went: `applied`, `not_found` or null (none
+  /// typed, or an older server). Only a signup answer carries it; signup never
+  /// fails over it.
+  final String? referral;
+
   AccountInfo({
     required this.tenantName,
     this.gstin,
@@ -45,6 +54,8 @@ class AccountInfo {
     this.legal,
     this.publicStockUrl,
     this.publicPosterUrl,
+    this.referralCode,
+    this.referral,
   });
 
   factory AccountInfo.fromJson(Map<String, dynamic> json) => AccountInfo(
@@ -61,6 +72,8 @@ class AccountInfo {
         publicPosterUrl: json.containsKey('public_poster_url')
             ? json.str('public_poster_url')
             : _posterOf(json.str('public_stock_url')),
+        referralCode: json.str('referral_code'),
+        referral: json.str('referral'),
       );
 
   static String? _posterOf(String? stockUrl) =>
