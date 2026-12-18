@@ -272,8 +272,12 @@ class OpenBills extends ChangeNotifier {
   List<({String label, double qty})> heldElsewhere(OpenBill except, int batchId) => [
         for (final b in bills)
           if (b.id != except.id)
-            for (final l in b.lines)
-              if (l.productBatchId == batchId) (label: b.label, qty: l.qty),
+            // One entry per bill, however many lines of the batch it has.
+            if (b.lines.any((l) => l.productBatchId == batchId))
+              (
+                label: b.label,
+                qty: b.lines.where((l) => l.productBatchId == batchId).fold(0.0, (t, l) => t + l.qty)
+              ),
       ];
 
   /// A bill was saved: what it sold comes off the stock the other open bills

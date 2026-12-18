@@ -197,7 +197,30 @@ void main() {
       }
       await open(tester);
       expect(tester.widget<IconButton>(find.byKey(const ValueKey('new-bill'))).onPressed, isNull);
-      expect(find.text('10 bills are open. Finish or discard one to start another.'), findsOneWidget);
+      expect(find.text('10 bills open (the most)'), findsOneWidget);
+      // One short line, not a list: the other nine bills are counted; a tap names them.
+      expect(find.text('Also in 9 other bills'), findsOneWidget);
+      await tap(tester, find.text('Also in 9 other bills'));
+      expect(find.text('Paracetamol 500mg is also in'), findsOneWidget);
+      expect(find.text('Bill 3'), findsWidgets);
+    }, () => shop.client);
+  });
+
+  testWidgets('one or two other bills are named inline, a bill with two lines of the batch counts once', (tester) async {
+    final shop = _Shop();
+    await http.runWithClient(() async {
+      final prefs = await SharedPreferences.getInstance();
+      final store = await OpenBills.load(1, prefs: prefs);
+      Map<String, dynamic> line(num qty) => {'batch': 10, 'name': 'Paracetamol 500mg', 'qty': qty, 'rate': 100, 'gst': 12};
+      store.current.lines.add(cartEntryFromJson(line(1)));
+      store.edited();
+      store.add();
+      store.current.lines.add(cartEntryFromJson(line(3)));
+      store.current.lines.add(cartEntryFromJson(line(1)));
+      store.edited();
+      store.select(store.bills.first.id);
+      await open(tester);
+      expect(find.text('Also in Bill 2 (4)'), findsOneWidget, reason: 'Bill 2 once, with both its lines added up');
     }, () => shop.client);
   });
 }
