@@ -21,12 +21,12 @@ void main() {
     await field($, 'Search a medicine to add').enterText(_item);
     await $('No products found').waitUntilVisible();
     await steps.shot('not-found');
-    await $("Can't find it? Add as new product").tap();
-    await $('Add new product').waitUntilVisible();
+    await $('Add as a new medicine').tap();
+    await $('New medicine').waitUntilVisible();
     await field($, 'MRP').enterText('90');
     await field($, 'GST %').enterText('12');
     await steps.shot('add-new-product');
-    await $('Create & continue').tap();
+    await $('Save and add to bill').scrollTo().tap();
 
     // Its batch picker opens at once: none in stock, the MRP as the price.
     await $('Available: 0').waitUntilVisible(timeout: const Duration(seconds: 30));

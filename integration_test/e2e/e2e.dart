@@ -148,6 +148,8 @@ final _stockChip = RegExp(r'^[\d,]+ (in stock|tablets?|capsules?|units?)$');
 /// The stock number shown for [product] on the Inventory list, once its row
 /// is on screen: packs, or tablets when it is sold loose.
 Future<int> stockShown(PatrolIntegrationTester $, String product) async {
+  // The row may sit below the fold (the list header grew a button, DAS-231).
+  await $(Card).containing(product).scrollTo();
   final chip = $(Card).containing(product).$(find.textContaining(_stockChip));
   await chip.waitUntilVisible(timeout: const Duration(seconds: 30));
   final text = chip.text!;
