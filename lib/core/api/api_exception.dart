@@ -26,7 +26,12 @@ class ApiException implements Exception {
   /// `existing_invoice_id` (DAS-193). Null otherwise.
   final int? existingInvoiceId;
 
-  ApiException(this.statusCode, this.message, [this.detail, this.field, this.code, this.existingInvoiceId]);
+  /// The whole JSON body of the refusal, for the few answers that carry more
+  /// than a sentence beside it (DAS-231: a name clash names the medicine,
+  /// `{"error": "product_exists", "product_id": 7, "product_name": "…"}`).
+  final Map<String, dynamic>? body;
+
+  ApiException(this.statusCode, this.message, [this.detail, this.field, this.code, this.existingInvoiceId, this.body]);
 
   /// The server's machine-readable kind, when the body carried one —
   /// `{"detail": {"error": "account_deleted", …}}` or a top-level

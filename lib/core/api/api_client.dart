@@ -575,8 +575,10 @@ class ApiClient {
     String? field;
     String? code;
     int? existing;
+    Map<String, dynamic>? body;
     try {
       final decoded = jsonDecode(res.body);
+      if (decoded is Map<String, dynamic>) body = decoded;
       if (decoded is Map && decoded['field'] is String) field = decoded['field'] as String;
       if (decoded is Map && decoded['error'] is String) code = decoded['error'] as String;
       if (decoded is Map && decoded['existing_invoice_id'] is num) {
@@ -602,6 +604,6 @@ class ApiClient {
     } catch (_) {
       // Not JSON (an HTML error page from a proxy, plain text): the generic line.
     }
-    throw ApiException(res.statusCode, message, detail, field, code, existing);
+    throw ApiException(res.statusCode, message, detail, field, code, existing, body);
   }
 }

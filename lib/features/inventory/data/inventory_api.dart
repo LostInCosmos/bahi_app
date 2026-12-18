@@ -75,6 +75,9 @@ extension InventoryApi on ApiClient {
     required String unit,
     double gstPct = 0,
     String? source,
+    String? batchNo,
+    String? expiryDate,
+    double? purchaseRate,
   }) async {
     final res = await postJson('/inventory/products', {
       'name': name,
@@ -82,11 +85,48 @@ extension InventoryApi on ApiClient {
       'quantity': quantity,
       'unit': unit,
       'gst_pct': gstPct,
+      // DAS-231, all optional; an older server ignores them (blank batch = the server makes one).
+      if (batchNo != null && batchNo.trim().isNotEmpty) 'batch_no': batchNo.trim(),
+      if (expiryDate != null && expiryDate.isNotEmpty) 'expiry_date': expiryDate,
+      if (purchaseRate != null) 'purchase_rate': purchaseRate,
       // An older server ignores it; it only sends 0 from the Sell tab.
       if (source != null) 'source': source,
     });
     final body = ApiClient.jsonObject(res);
-    return CreatedProduct(ProductSummary.fromJson(body), batchId: body.integer('batch_id'));
+    return CreatedProduct(ProductSummary.fromJson(body),
+        batchId: body.integer('batch_id'), batchNo: body.str('batch_no'), expiryDate: body.str('expiry_date'));
+  }
+
+  /// Another batch of a medicine the shop already has (DAS-231). Left-out
+  /// [mrp] and [gstPct] come from the medicine's latest batch. Throws
+  /// ApiException: 409 `batch_exists` (the number is taken on this medicine;
+  /// the detail carries `batch_id`), 422 `bad_batch` / `bad_expiry` /
+  /// `bad_mrp`, 404.
+  Future<AddedBatch> addBatch(
+    int productId, {
+    required double quantity,
+    double? mrp,
+    String? batchNo,
+    String? expiryDate,
+    double? purchaseRate,
+    double? gstPct,
+  }) async {
+    final res = await postJson('/inventory/products/$productId/batches', {
+      'quantity': quantity,
+      if (mrp != null) 'mrp': mrp,
+      if (batchNo != null && batchNo.trim().isNotEmpty) 'batch_no': batchNo.trim(),
+      if (expiryDate != null && expiryDate.isNotEmpty) 'expiry_date': expiryDate,
+      if (purchaseRate != null) 'purchase_rate': purchaseRate,
+      if (gstPct != null) 'gst_pct': gstPct,
+    });
+    return AddedBatch.fromJson(ApiClient.jsonObject(res));
+  }
+
+  /// Tops up an existing batch by [quantity] (> 0): the "Add stock to batch"
+  /// of a repeated batch number (DAS-231). 404, 422 `bad_quantity`.
+  Future<AddedBatch> addStockToBatch(int productId, int batchId, double quantity) async {
+    final res = await postJson('/inventory/products/$productId/batches/$batchId/add-stock', {'quantity': quantity});
+    return AddedBatch.fromJson(ApiClient.jsonObject(res));
   }
 
   /// Sets a product's stock count (DAS-172): [unitsOnHand] in whole tablets
@@ -107,7 +147,31 @@ extension InventoryApi on ApiClient {
 class CreatedProduct {
   final ProductSummary product;
   final int? batchId;
-  const CreatedProduct(this.product, {this.batchId});
+
+  /// The batch as the server kept it (DAS-231); null from an older server.
+  final String? batchNo;
+  final String? expiryDate;
+  const CreatedProduct(this.product, {this.batchId, this.batchNo, this.expiryDate});
+}
+
+/// One batch as `POST …/batches` and `…/add-stock` answer it (DAS-231).
+class AddedBatch {
+  final int batchId;
+  final String? batchNo;
+  final String? expiryDate;
+  final double? mrp;
+  final double? gstPct;
+  final double quantityOnHand;
+  const AddedBatch({required this.batchId, this.batchNo, this.expiryDate, this.mrp, this.gstPct, required this.quantityOnHand});
+
+  factory AddedBatch.fromJson(Map<String, dynamic> json) => AddedBatch(
+        batchId: json.integer('batch_id') ?? json.integer('id') ?? 0,
+        batchNo: json.str('batch_no'),
+        expiryDate: json.str('expiry_date'),
+        mrp: json.dbl('mrp'),
+        gstPct: json.dbl('gst_pct'),
+        quantityOnHand: json.dblOr('quantity_on_hand', 0),
+      );
 }
 
 /// The answer to a stock edit: the counts as the server now holds them.

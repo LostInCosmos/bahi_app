@@ -80,7 +80,7 @@ class _AddItemCardState extends State<AddItemCard> {
         key: const ValueKey('sale-add-new-product'),
         onPressed: _addNewProduct,
         icon: const Icon(Icons.add_circle_outline, size: 18),
-        label: const Text("Can't find it? Add as new product"),
+        label: const Text('Add as a new medicine'),
       );
 
   @override

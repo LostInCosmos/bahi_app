@@ -6,6 +6,7 @@ import '../../../core/navigation/tab_screen.dart';
 import '../../../core/utils/format.dart';
 import '../../../core/widgets/inline_message.dart';
 import '../../../core/widgets/floating_header_list.dart';
+import '../widgets/new_product_form.dart';
 import '../data/product_catalog.dart';
 import '../models/product.dart';
 import '../models/product_search.dart';
@@ -91,6 +92,13 @@ class InventoryScreenState extends State<InventoryScreen> with TabScreen, TabHan
     ];
   }
 
+  /// A medicine added by hand, with its batch (DAS-231); the sheet offers another batch
+  /// or another medicine, and the list is fetched again after.
+  Future<void> _addMedicine() async {
+    await showNewProductSheet(context, afterSave: true);
+    if (mounted) await _catalog.refresh();
+  }
+
   @override
   Widget build(BuildContext context) {
     final colors = Theme.of(context).colorScheme;
@@ -114,6 +122,15 @@ class InventoryScreenState extends State<InventoryScreen> with TabScreen, TabHan
     final failure = _catalog.lastError;
     // The search and the expiring filter float (FloatingHeaderList).
     final floating = <Widget>[
+      Align(
+        alignment: Alignment.centerRight,
+        child: TextButton.icon(
+          key: const ValueKey('inventory-add-medicine'),
+          onPressed: _addMedicine,
+          icon: const Icon(Icons.add),
+          label: const Text('Add medicine'),
+        ),
+      ),
       TextField(
         key: const ValueKey('inventory-search'),
         controller: _searchController,

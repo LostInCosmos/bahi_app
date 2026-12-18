@@ -116,10 +116,10 @@ void main() {
       expect(find.byKey(const ValueKey('sale-add-new-product')), findsNothing);
       await search(tester, 'zinc');
       expect(find.text('No products found'), findsOneWidget);
-      expect(find.text("Can't find it? Add as new product"), findsOneWidget);
+      expect(find.text("Add as a new medicine"), findsOneWidget);
       await search(tester, 'para');
       expect(find.text('Paracetamol 650'), findsOneWidget);
-      expect(find.text("Can't find it? Add as new product"), findsOneWidget, reason: 'offered under the matches too');
+      expect(find.text("Add as a new medicine"), findsOneWidget, reason: 'offered under the matches too');
     });
   });
 
@@ -130,15 +130,16 @@ void main() {
       await search(tester, 'zincovit');
       await tester.tap(find.byKey(const ValueKey('sale-add-new-product')));
       await tester.pumpAndSettle();
-      expect(find.text('Add new product'), findsOneWidget);
+      expect(find.text('New medicine'), findsOneWidget);
       expect(tester.widget<TextField>(find.byKey(const ValueKey('new-product-name'))).controller!.text, 'zincovit',
           reason: 'the search text is the name to start from');
-      expect(find.text('Quantity in stock'), findsNothing, reason: 'the item starts at 0 stock');
+      expect(find.text('Quantity in stock'), findsOneWidget, reason: 'DAS-231: asked, and 0 is fine');
+      expect(tester.widget<TextField>(find.byKey(const ValueKey('new-product-qty'))).controller!.text, '0');
 
       await tester.enterText(find.byKey(const ValueKey('new-product-name')), 'ZINCOVIT DROPS');
       await tester.enterText(find.byKey(const ValueKey('new-product-mrp')), '90');
       await tester.enterText(find.byKey(const ValueKey('new-product-gst')), '12');
-      await tester.tap(find.text('Create & continue'));
+      await tester.tap(find.text('Save and add to bill'));
       await tester.pumpAndSettle();
 
       expect(server.created.single, {'name': 'ZINCOVIT DROPS', 'mrp': 90, 'quantity': 0, 'unit': 'bottle', 'gst_pct': 12, 'source': 'sale'});
@@ -170,10 +171,10 @@ void main() {
       await tester.pumpAndSettle();
       await tester.enterText(find.byKey(const ValueKey('new-product-mrp')), '90');
       await tester.enterText(find.byKey(const ValueKey('new-product-gst')), '12');
-      await tester.tap(find.text('Create & continue'));
+      await tester.tap(find.text('Save and add to bill'));
       await tester.pumpAndSettle();
       expect(find.textContaining("'ZINCOVIT DROPS' already exists"), findsOneWidget);
-      expect(find.text('Add new product'), findsOneWidget, reason: 'the form stays open to fix the name');
+      expect(find.text('New medicine'), findsOneWidget, reason: 'the form stays open to fix the name');
     });
   });
 
@@ -198,11 +199,11 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.text('Pick one'), findsOneWidget);
       await tester.enterText(find.byKey(const ValueKey('new-product-mrp')), '265');
-      await tester.tap(find.text('Create & continue'));
+      await tester.tap(find.text('Save and add to bill'));
       await tester.pumpAndSettle();
       expect(find.text('Enter the GST rate on the pack: 0, 5, 12 or 18.'), findsOneWidget, reason: 'GST is not prefilled');
       await tester.enterText(find.byKey(const ValueKey('new-product-gst')), '5');
-      await tester.tap(find.text('Create & continue'));
+      await tester.tap(find.text('Save and add to bill'));
       await tester.pumpAndSettle();
       expect(find.text('Pick a unit: how this item is counted.'), findsOneWidget);
       expect(server.created, isEmpty);

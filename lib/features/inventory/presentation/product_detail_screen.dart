@@ -13,6 +13,7 @@ import '../data/inventory_api.dart';
 import '../data/product_catalog.dart';
 import '../models/loose_stock.dart';
 import '../models/product.dart';
+import '../widgets/add_batch_form.dart';
 import '../widgets/product_name.dart';
 
 /// Batches sort soonest-expiry first (FEFO) — the same order the sale
@@ -128,6 +129,17 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
     await _load();
   }
 
+  /// Another batch of this medicine (DAS-231), starting from its latest batch's MRP.
+  Future<void> _addBatch() async {
+    final d = _detail!;
+    final saved = await showAddBatchSheet(context,
+        productId: d.id, productName: d.name, initialMrp: d.batches.isEmpty ? null : d.batches.last.mrp);
+    if (saved == null || !mounted) return;
+    context.say('Saved batch${saved.batchNo == null ? '' : ' ${saved.batchNo}'}.');
+    unawaited(ProductCatalog.instance.refresh());
+    await _load();
+  }
+
   @override
   Widget build(BuildContext context) {
     final detail = _detail;
@@ -172,6 +184,15 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
                         onChanged: _setSchedule,
                       ),
                       const SizedBox(height: Spacing.m),
+                      Align(
+                        alignment: Alignment.centerLeft,
+                        child: OutlinedButton.icon(
+                          key: const ValueKey('add-batch'),
+                          onPressed: _addBatch,
+                          icon: const Icon(Icons.add),
+                          label: const Text('Add batch'),
+                        ),
+                      ),
                       if (detail.batches.isEmpty) const Text('No batches in stock.'),
                       for (final b in detail.batches)
                         _BatchCard(b, onEditMrp: b.mrpEdited == null ? null : () => _editMrp(b)),
