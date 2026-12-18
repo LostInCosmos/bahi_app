@@ -131,6 +131,10 @@ void main() {
   });
 
   testWidgets('signup sends the version it showed', (tester) async {
+    // The form grew a referral field (DAS-230); the default 800x600 test surface no longer fits it.
+    tester.view.physicalSize = const Size(390 * 2, 1800 * 2);
+    tester.view.devicePixelRatio = 2;
+    addTearDown(tester.view.reset);
     Map<String, dynamic>? signupBody;
     final client = MockClient((req) async {
       if (req.url.path == '/auth/signup') {

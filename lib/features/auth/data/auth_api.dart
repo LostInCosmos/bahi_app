@@ -14,6 +14,7 @@ extension AuthApi on ApiClient {
     String? businessType,
     String? dlNo,
     String? phone,
+    String? referralCode,
   }) async {
     final res = await postJson(
         '/auth/signup',
@@ -26,12 +27,16 @@ extension AuthApi on ApiClient {
           // older server ignores them.
           if (dlNo != null && dlNo.trim().isNotEmpty) 'dl_no': dlNo.trim(),
           if (phone != null && phone.trim().isNotEmpty) 'phone': phone.trim(),
+          // Optional (DAS-230): another shop's code; the server cleans case,
+          // spaces and dashes, so nothing is checked here. An older server
+          // ignores it.
+          if (referralCode != null && referralCode.trim().isNotEmpty) 'referral_code': referralCode.trim(),
           'legal_version': kLegalVersion,
         },
         auth: false);
     final body = ApiClient.jsonObject(res);
     await saveToken(body['access_token'] as String);
-    final account = _accountIn(body);
+    final account = _accountIn(body, referral: body['referral']);
     await saveBusinessType(account?.businessType ?? businessType ?? kDefaultBusinessType);
     await _applyVoiceSwitch(account);
     return account;
@@ -67,9 +72,11 @@ extension AuthApi on ApiClient {
   Future<void> _applyVoiceSwitch(AccountInfo? account) => setVoiceEnabled(account?.voiceEnabled ?? true);
 
   /// The `account` object a login or signup answer may carry (DAS-105).
-  static AccountInfo? _accountIn(Map<String, dynamic> body) {
+  /// [referral] is the signup answer's own `referral` (DAS-230), set on the account.
+  static AccountInfo? _accountIn(Map<String, dynamic> body, {Object? referral}) {
     final account = body['account'];
-    return account is Map<String, dynamic> ? AccountInfo.fromJson(account) : null;
+    if (account is! Map<String, dynamic>) return null;
+    return AccountInfo.fromJson({...account, if (referral is String) 'referral': referral});
   }
 
   /// Deletes the shop's account (R1 of the 2026-10-19 audit; Play and Apple

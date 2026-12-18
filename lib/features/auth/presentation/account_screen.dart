@@ -6,6 +6,7 @@ import '../../../core/config/business_types.dart';
 import '../../../core/widgets/busy_button.dart';
 import '../../../core/widgets/inline_message.dart';
 import '../../../core/config/legal_documents.dart';
+import '../widgets/referral_card.dart';
 import '../widgets/stock_page_card.dart';
 import '../data/auth_api.dart';
 import '../models/account.dart';
@@ -146,6 +147,10 @@ class _AccountScreenState extends State<AccountScreen> {
                       padding: const EdgeInsets.only(bottom: Spacing.l),
                       child: Text('Signed in as ${_account!.email}', style: Theme.of(context).textTheme.bodyMedium),
                     ),
+                  if (_account?.referralCode != null) ...[
+                    ReferralCard(code: _account!.referralCode!),
+                    const SizedBox(height: Spacing.xl),
+                  ],
                   Text('Shop details', style: Theme.of(context).textTheme.titleMedium),
                   const SizedBox(height: Spacing.m),
                   TextField(
