@@ -65,6 +65,20 @@ class _CustomerFormSheetState extends State<CustomerFormSheet> {
           : await api.updateCustomer(widget.existing!.id,
               name: _name.text.trim(), phone: phone ?? '');
       if (mounted) {
+        // The phone is the customer's identity: when another customer already
+        // has it the server returns that customer, not a new one. Say so.
+        final typedName = _name.text.trim();
+        final savedName = saved.name?.trim() ?? '';
+        if (widget.existing == null &&
+            phone != null &&
+            typedName.isNotEmpty &&
+            savedName.isNotEmpty &&
+            savedName.toLowerCase() != typedName.toLowerCase()) {
+          ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+              duration: const Duration(seconds: 6),
+              content: Text(
+                  'That number already belongs to $savedName. Using them.')));
+        }
         Navigator.of(context).pop(saved);
       }
     } catch (e) {
@@ -86,7 +100,9 @@ class _CustomerFormSheetState extends State<CustomerFormSheet> {
     return Padding(
       padding: EdgeInsets.fromLTRB(Spacing.l, Spacing.l, Spacing.l,
           Spacing.l + MediaQuery.viewInsetsOf(context).bottom),
-      child: Column(
+      // Scrolls, so at large text with the keyboard up Save is still reachable.
+      child: SingleChildScrollView(
+          child: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
@@ -119,7 +135,7 @@ class _CustomerFormSheetState extends State<CustomerFormSheet> {
                   child: BusyFilledButton(
                       busy: _busy, onPressed: _save, label: 'Save')),
             ]),
-          ]),
+          ])),
     );
   }
 }
