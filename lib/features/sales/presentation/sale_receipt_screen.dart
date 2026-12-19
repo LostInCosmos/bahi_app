@@ -282,11 +282,24 @@ class _SaleReceiptScreenState extends State<SaleReceiptScreen> {
                   ),
                   const SizedBox(height: Spacing.s),
                 ],
-                OutlinedButton(
-                  onPressed: () => Navigator.of(context).pop(),
-                  child: Text(widget.primaryActionLabel),
-                ),
               ],
+            ),
+      // The next step is always in reach, however long the receipt is (a shop
+      // with no licence number sees the nudge above the share buttons).
+      bottomNavigationBar: sale == null
+          ? null
+          : SafeArea(
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(Spacing.l, Spacing.s, Spacing.l, Spacing.s),
+                child: SizedBox(
+                  width: double.infinity,
+                  child: FilledButton(
+                    key: const ValueKey('receipt-primary'),
+                    onPressed: () => Navigator.of(context).pop(),
+                    child: Text(widget.primaryActionLabel),
+                  ),
+                ),
+              ),
             ),
     );
   }
