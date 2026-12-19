@@ -30,6 +30,9 @@ void main() {
       await $(const ValueKey('accept-terms')).scrollTo().tap();
       await steps.shot('signup-form-${code.isEmpty ? 'no-code' : code}');
       await createAccountButton($).scrollTo().tap();
+      // The optional email step after signup (DAS-233): skip it.
+      await $(const ValueKey('verify-skip')).waitUntilVisible();
+      await $(const ValueKey('verify-skip')).tap();
       await $(const ValueKey('home-start-billing')).waitUntilVisible(timeout: const Duration(seconds: 30));
     }
 

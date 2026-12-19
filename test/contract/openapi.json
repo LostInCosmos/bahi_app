@@ -31,6 +31,29 @@
       "title": "Business Type",
       "type": "string"
      },
+     "contact_email": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Contact Email"
+     },
+     "contact_email_verified_at": {
+      "anyOf": [
+       {
+        "format": "date-time",
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Contact Email Verified At"
+     },
      "dl_no": {
       "anyOf": [
        {
@@ -225,7 +248,7 @@
     "type": "object"
    },
    "AddVoiceOrderLineRequest": {
-    "description": "POST /voice-orders/{id}/lines \u2014 a shopkeeper manually adding an item\nthe voice parse missed, rather than re-recording a whole new note for\njust one item. Priced/allocated the same way an LLM-parsed line is\n(see voice.py's add_line), just resolved_by=\"user\" from the start.",
+    "description": "POST /voice-orders/{id}/lines — a shopkeeper manually adding an item\nthe voice parse missed, rather than re-recording a whole new note for\njust one item. Priced/allocated the same way an LLM-parsed line is\n(see voice.py's add_line), just resolved_by=\"user\" from the start.",
     "properties": {
      "discount_type": {
       "anyOf": [
@@ -567,7 +590,7 @@
     "type": "object"
    },
    "CreateProductRequest": {
-    "description": "A product that doesn't exist yet, added on the spot from a screen\nthat expected to just pick one \u2014 a voice-order \"Add item\" search with no\nmatch, most commonly. Creates the product AND its first batch (no\ninvoice behind it, same \"manual stock\" idea as adjust_stock_up) in one\ncall, since a product with zero stock isn't sellable anyway.",
+    "description": "A product that doesn't exist yet, added on the spot from a screen\nthat expected to just pick one — a voice-order \"Add item\" search with no\nmatch, most commonly. Creates the product AND its first batch (no\ninvoice behind it, same \"manual stock\" idea as adjust_stock_up) in one\ncall, since a product with zero stock isn't sellable anyway.",
     "properties": {
      "batch_no": {
       "anyOf": [
@@ -1325,8 +1348,64 @@
     "title": "DraftTotals",
     "type": "object"
    },
+   "EmailCodeRequest": {
+    "description": "DAS-233: ask for a code to be mailed to this address.",
+    "properties": {
+     "email": {
+      "title": "Email",
+      "type": "string"
+     }
+    },
+    "required": [
+     "email"
+    ],
+    "title": "EmailCodeRequest",
+    "type": "object"
+   },
+   "EmailCodeSent": {
+    "properties": {
+     "expires_in": {
+      "title": "Expires In",
+      "type": "integer"
+     },
+     "resend_after": {
+      "title": "Resend After",
+      "type": "integer"
+     },
+     "sent": {
+      "default": true,
+      "title": "Sent",
+      "type": "boolean"
+     }
+    },
+    "required": [
+     "expires_in",
+     "resend_after"
+    ],
+    "title": "EmailCodeSent",
+    "type": "object"
+   },
+   "EmailVerified": {
+    "properties": {
+     "email": {
+      "title": "Email",
+      "type": "string"
+     },
+     "verified_at": {
+      "format": "date-time",
+      "title": "Verified At",
+      "type": "string"
+     }
+    },
+    "required": [
+     "email",
+     "verified_at"
+    ],
+    "title": "EmailVerified",
+    "type": "object"
+   },
    "ExtractionJobBrief": {
-    "description": "One row of GET /invoices/extract \u2014 a bill as a capture card shows it.\n\nDeliberately without `result`, `raw_response` or `validation_issues`,\nfor the reason JobStatusBrief is: those three were measured at ~1,827\nof a row's ~2,005 bytes, and a list of fifty would be ~100 KB of JSON\nto draw fifty thumbnails. The app fetches a result from\nGET /invoices/extract/{id} when someone opens one.\n\n`invoice_id` is what stops a saved bill looking identical to an\nunsaved one. There is no foreign key between the two \u2014 the only link\nis Invoice.source_image_path matching ExtractionLog.source_image \u2014 so\nit is a left join on that path, not a relationship.\n\n`folder_id` comes from that same matched invoice, and is therefore\nnull for everything not yet saved. That is not a gap to fill: an\nupload HAS no folder until a human files it by saving, so\n\"unfiled\" and \"unsaved\" are the same state. It exists so the capture\nscreen can show a folder's own bills instead of every bill the shop\nowns \u2014 without it the client cannot tell which folder an upload\nbelongs to at all.",
+    "description": "One row of GET /invoices/extract — a bill as a capture card shows it.\n\nDeliberately without `result`, `raw_response` or `validation_issues`,\nfor the reason JobStatusBrief is: those three were measured at ~1,827\nof a row's ~2,005 bytes, and a list of fifty would be ~100 KB of JSON\nto draw fifty thumbnails. The app fetches a result from\nGET /invoices/extract/{id} when someone opens one.\n\n`invoice_id` is what stops a saved bill looking identical to an\nunsaved one. There is no foreign key between the two — the only link\nis Invoice.source_image_path matching ExtractionLog.source_image — so\nit is a left join on that path, not a relationship.\n\n`folder_id` comes from that same matched invoice, and is therefore\nnull for everything not yet saved. That is not a gap to fill: an\nupload HAS no folder until a human files it by saving, so\n\"unfiled\" and \"unsaved\" are the same state. It exists so the capture\nscreen can show a folder's own bills instead of every bill the shop\nowns — without it the client cannot tell which folder an upload\nbelongs to at all.",
     "properties": {
      "attempt": {
       "default": 0,
@@ -1476,7 +1555,7 @@
     "type": "object"
    },
    "ExtractionJobCreated": {
-    "description": "Returned immediately by POST /invoices/extract \u2014 the actual Gemini\nwork happens later, in the worker (see services/extraction/jobs.py).\njob_id is just ExtractionLog.id; there's no separate jobs table.",
+    "description": "Returned immediately by POST /invoices/extract — the actual Gemini\nwork happens later, in the worker (see services/extraction/jobs.py).\njob_id is just ExtractionLog.id; there's no separate jobs table.",
     "properties": {
      "job_id": {
       "title": "Job Id",
@@ -1580,7 +1659,7 @@
     "type": "object"
    },
    "ExtractionJobStatus": {
-    "description": "GET /invoices/extract/{job_id} \u2014 always 200, even for a failed job;\nthe poll itself succeeded, the job just didn't.",
+    "description": "GET /invoices/extract/{job_id} — always 200, even for a failed job;\nthe poll itself succeeded, the job just didn't.",
     "properties": {
      "attempt": {
       "default": 0,
@@ -1993,7 +2072,7 @@
     "type": "object"
    },
    "JobStatusBrief": {
-    "description": "Deliberately without `result`. A client learns a bill is done here,\nthen fetches that one bill's result from GET /invoices/extract/{id} \u2014\nonce, instead of carrying it on every poll of every bill.",
+    "description": "Deliberately without `result`. A client learns a bill is done here,\nthen fetches that one bill's result from GET /invoices/extract/{id} —\nonce, instead of carrying it on every poll of every bill.",
     "properties": {
      "attempt": {
       "default": 0,
@@ -2061,7 +2140,7 @@
     "type": "object"
    },
    "JobStatusRequest": {
-    "description": "POST /invoices/extract/status \u2014 the ids a client is still waiting on.\n\nOne request covers a whole batch. Previously each in-flight bill polled\non its own 2s timer, so 1000 bills meant ~500 requests a second, each a\n`SELECT *` carrying ~2 KB of JSON blobs to deliver ~13 bytes of status.",
+    "description": "POST /invoices/extract/status — the ids a client is still waiting on.\n\nOne request covers a whole batch. Previously each in-flight bill polled\non its own 2s timer, so 1000 bills meant ~500 requests a second, each a\n`SELECT *` carrying ~2 KB of JSON blobs to deliver ~13 bytes of status.",
     "properties": {
      "job_ids": {
       "items": {
@@ -2429,6 +2508,28 @@
        }
       ],
       "title": "Master Id"
+     },
+     "mrp": {
+      "anyOf": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Mrp"
+     },
+     "pack": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Pack"
      },
      "product_name": {
       "title": "Product Name",
@@ -3397,6 +3498,24 @@
     "title": "ValidationIssue",
     "type": "object"
    },
+   "VerifyEmailRequest": {
+    "properties": {
+     "code": {
+      "title": "Code",
+      "type": "string"
+     },
+     "email": {
+      "title": "Email",
+      "type": "string"
+     }
+    },
+    "required": [
+     "email",
+     "code"
+    ],
+    "title": "VerifyEmailRequest",
+    "type": "object"
+   },
    "VoiceCommandConfirmRequest": {
     "properties": {
      "confirmation_token": {
@@ -3606,7 +3725,7 @@
     "type": "object"
    },
    "VoiceParseJobCreated": {
-    "description": "Returned immediately by POST /voice-orders/parse-audio \u2014 the actual\ntranscribe+parse work happens later, in the worker (see\nservices/voice/jobs.py). job_id is a VoiceParseJob.id, a separate id\nspace from voice order ids (see VoiceParseJob's own docstring for why\nthis is a distinct table rather than extending VoiceOrder).",
+    "description": "Returned immediately by POST /voice-orders/parse-audio — the actual\ntranscribe+parse work happens later, in the worker (see\nservices/voice/jobs.py). job_id is a VoiceParseJob.id, a separate id\nspace from voice order ids (see VoiceParseJob's own docstring for why\nthis is a distinct table rather than extending VoiceOrder).",
     "properties": {
      "job_id": {
       "title": "Job Id",
@@ -3643,7 +3762,7 @@
     "type": "object"
    },
    "VoiceParseJobStatus": {
-    "description": "GET /voice-orders/jobs/{job_id} \u2014 always 200, even for a failed job.\n\n`order` deliberately isn't a strict schema \u2014 none of this router's other\nendpoints model VoiceOrder/VoiceOrderLine as Pydantic either, they all\nreturn _order_out(vo)'s plain dict as-is; this reuses exactly that dict\nonce status==\"done\" rather than introducing a second, parallel shape.",
+    "description": "GET /voice-orders/jobs/{job_id} — always 200, even for a failed job.\n\n`order` deliberately isn't a strict schema — none of this router's other\nendpoints model VoiceOrder/VoiceOrderLine as Pydantic either, they all\nreturn _order_out(vo)'s plain dict as-is; this reuses exactly that dict\nonce status==\"done\" rather than introducing a second, parallel shape.",
     "properties": {
      "attempt": {
       "default": 0,
@@ -3954,6 +4073,119 @@
      }
     ],
     "summary": "Delete Account",
+    "tags": [
+     "account"
+    ]
+   }
+  },
+  "/account/email": {
+   "delete": {
+    "operationId": "remove_email_account_email_delete",
+    "responses": {
+     "204": {
+      "description": "Successful Response"
+     }
+    },
+    "security": [
+     {
+      "HTTPBearer": []
+     }
+    ],
+    "summary": "Remove Email",
+    "tags": [
+     "account"
+    ]
+   }
+  },
+  "/account/email/code": {
+   "post": {
+    "description": "DAS-233: mail a 6-digit code to a contact email (not the sign-in email). Always the same 200, whether or not\nanother shop already verified the address. 422 bad_email, 429 too_many {retry_after}, 503 email_not_configured\nor send_failed.",
+    "operationId": "send_email_code_account_email_code_post",
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/EmailCodeRequest"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/EmailCodeSent"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "security": [
+     {
+      "HTTPBearer": []
+     }
+    ],
+    "summary": "Send Email Code",
+    "tags": [
+     "account"
+    ]
+   }
+  },
+  "/account/email/verify": {
+   "post": {
+    "description": "DAS-233: `{email, code}` -> `{email, verified_at}`. 422 wrong_code {tries_left}, 410 code_expired,\n429 too_many_tries {retry_after}, 409 email_in_use (only when another shop verified it first).",
+    "operationId": "verify_email_account_email_verify_post",
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/VerifyEmailRequest"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/EmailVerified"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "security": [
+     {
+      "HTTPBearer": []
+     }
+    ],
+    "summary": "Verify Email",
     "tags": [
      "account"
     ]
@@ -4434,7 +4666,7 @@
   },
   "/admin/app-version-policy/{platform}": {
    "patch": {
-    "description": "DAS-74: `{min_build, hard_block_below_build?, message?}` \u2014 the only way this changes, ever;\nnever tied to a deploy. Takes effect for every process within `version_gate._TTL_SECONDS`, and\nat once for whichever process handles this request.",
+    "description": "DAS-74: `{min_build, hard_block_below_build?, message?}` — the only way this changes, ever;\nnever tied to a deploy. Takes effect for every process within `version_gate._TTL_SECONDS`, and\nat once for whichever process handles this request.",
     "operationId": "set_app_version_policy_admin_app_version_policy__platform__patch",
     "parameters": [
      {
@@ -5032,7 +5264,7 @@
   },
   "/admin/extraction-logs/{log_id}/line-items": {
    "patch": {
-    "description": "Correct lines and/or printed totals of a read bill and check it again:\n`{id, validation_issues, clean}`. Works on a saved bill too (reconciles stock and GST);\n`edits={}` revalidates/reapplies the read exactly as it stands, with nothing manually\ntouched (DAS-78 \u2014 \"review this read\" after a retry). 409 while not `done`; 422, with\nnothing changed, for a bad index, a field that is not editable, or a wrong type.",
+    "description": "Correct lines and/or printed totals of a read bill and check it again:\n`{id, validation_issues, clean}`. Works on a saved bill too (reconciles stock and GST);\n`edits={}` revalidates/reapplies the read exactly as it stands, with nothing manually\ntouched (DAS-78 — \"review this read\" after a retry). 409 while not `done`; 422, with\nnothing changed, for a bad index, a field that is not editable, or a wrong type.",
     "operationId": "edit_extraction_line_items_admin_extraction_logs__log_id__line_items_patch",
     "parameters": [
      {
@@ -5060,7 +5292,7 @@
       "application/json": {
        "schema": {
         "additionalProperties": true,
-        "description": "{\"<line index>\": {field: value}, \"totals\": {field: value}} \u2014 see editable_fields and editable_totals on the detail",
+        "description": "{\"<line index>\": {field: value}, \"totals\": {field: value}} — see editable_fields and editable_totals on the detail",
         "title": "Edits",
         "type": "object"
        }
@@ -5201,7 +5433,7 @@
   },
   "/admin/extraction-logs/{log_id}/rotate": {
    "post": {
-    "description": "Rotate pages of the bill's photo in place: `{pages: [{page, degrees: 90|180|270}, \u2026], version?}`, all\nor none (DAS-115), or one page as `{page, degrees, version?}` (DAS-72, older panels) -> `{source_image,\nextra_source_images, image_rev, version}`. Any finished bill, saved or not; no claim is taken. The\nobject is overwritten under its same name; `image_rev` is a cache-buster for a client that caches\nthe photo by path.",
+    "description": "Rotate pages of the bill's photo in place: `{pages: [{page, degrees: 90|180|270}, …], version?}`, all\nor none (DAS-115), or one page as `{page, degrees, version?}` (DAS-72, older panels) -> `{source_image,\nextra_source_images, image_rev, version}`. Any finished bill, saved or not; no claim is taken. The\nobject is overwritten under its same name; `image_rev` is a cache-buster for a client that caches\nthe photo by path.",
     "operationId": "rotate_extraction_log_photo_admin_extraction_logs__log_id__rotate_post",
     "parameters": [
      {
@@ -7030,7 +7262,7 @@
   },
   "/admin/reviews/{log_id}/discrepancies/{discrepancy_id}/handle": {
    "post": {
-    "description": "DAS-71 phase 4. `{resolution: corrected_elsewhere|accepted, note?, version}` \u2192 the discrepancy.",
+    "description": "DAS-71 phase 4. `{resolution: corrected_elsewhere|accepted, note?, version}` → the discrepancy.",
     "operationId": "review_handle_discrepancy_admin_reviews__log_id__discrepancies__discrepancy_id__handle_post",
     "parameters": [
      {
@@ -7514,7 +7746,20 @@
   },
   "/admin/tenants": {
    "get": {
+    "description": "`?deleted=all` (default) | `hide` (live shops only) | `only` (marked deleted). Each row has `deleted_at`.",
     "operationId": "list_tenants_admin_tenants_get",
+    "parameters": [
+     {
+      "in": "query",
+      "name": "deleted",
+      "required": false,
+      "schema": {
+       "default": "all",
+       "title": "Deleted",
+       "type": "string"
+      }
+     }
+    ],
     "responses": {
      "200": {
       "content": {
@@ -7523,6 +7768,16 @@
        }
       },
       "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
      }
     },
     "security": [
@@ -7631,6 +7886,139 @@
      }
     ],
     "summary": "Update Tenant",
+    "tags": [
+     "admin"
+    ]
+   }
+  },
+  "/admin/tenants/{tenant_id}/contact-email": {
+   "delete": {
+    "description": "DAS-233: free the shop's verified contact email. 204 also when it had none; 404 for an unknown shop.",
+    "operationId": "clear_tenant_contact_email_admin_tenants__tenant_id__contact_email_delete",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "tenant_id",
+      "required": true,
+      "schema": {
+       "title": "Tenant Id",
+       "type": "integer"
+      }
+     }
+    ],
+    "responses": {
+     "204": {
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "security": [
+     {
+      "HTTPBearer": []
+     }
+    ],
+    "summary": "Clear Tenant Contact Email",
+    "tags": [
+     "admin"
+    ]
+   }
+  },
+  "/admin/tenants/{tenant_id}/mark-deleted": {
+   "post": {
+    "description": "DAS-234: `{id, deleted_at}`. The shop is signed out and its page switched off; nothing is purged.\nSafe to repeat.",
+    "operationId": "mark_tenant_deleted_admin_tenants__tenant_id__mark_deleted_post",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "tenant_id",
+      "required": true,
+      "schema": {
+       "title": "Tenant Id",
+       "type": "integer"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "security": [
+     {
+      "HTTPBearer": []
+     }
+    ],
+    "summary": "Mark Tenant Deleted",
+    "tags": [
+     "admin"
+    ]
+   }
+  },
+  "/admin/tenants/{tenant_id}/restore": {
+   "post": {
+    "description": "DAS-234: `{id, deleted_at: null}`. Safe to repeat.",
+    "operationId": "restore_tenant_admin_tenants__tenant_id__restore_post",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "tenant_id",
+      "required": true,
+      "schema": {
+       "title": "Tenant Id",
+       "type": "integer"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "security": [
+     {
+      "HTTPBearer": []
+     }
+    ],
+    "summary": "Restore Tenant",
     "tags": [
      "admin"
     ]
@@ -11033,7 +11421,7 @@
   },
   "/invoices/extract": {
    "get": {
-    "description": "This shop's uploads, newest first.\n\n`category` narrows it to status boxes (comma separated: working, check,\nreview, saved, failed) and `folder` to one folder (`root` for home, or an\nid) \u2014 both done here so a narrowed list pages like any other.\n\nDeclared before `/extract/{job_id}` so the literal path is matched\nfirst and never read as a job id.",
+    "description": "This shop's uploads, newest first.\n\n`category` narrows it to status boxes (comma separated: working, check,\nreview, saved, failed) and `folder` to one folder (`root` for home, or an\nid) — both done here so a narrowed list pages like any other.\n\nDeclared before `/extract/{job_id}` so the literal path is matched\nfirst and never read as a job id.",
     "operationId": "list_extraction_jobs_invoices_extract_get",
     "parameters": [
      {
@@ -11184,7 +11572,7 @@
   },
   "/invoices/extract/status": {
    "post": {
-    "description": "One request for a whole batch, held open until something changes.\n\n`async def`, not `def`: a held synchronous request pins one of FastAPI's\n~40 threadpool threads for the full wait and would starve every other\nroute. A parked coroutine costs a socket, which is what makes this\naffordable on a t3.small.\n\nOrder matters. Subscribing *before* reading Postgres is what closes the\nrace where a bill finishes between the read and the subscribe; such an\nevent is then still delivered rather than costing the client a full\ntimeout. The Postgres read is also the catch-up path \u2014 anything that\nfinished while the app was disconnected is in that first answer, which\nis why no event backlog has to be kept anywhere.",
+    "description": "One request for a whole batch, held open until something changes.\n\n`async def`, not `def`: a held synchronous request pins one of FastAPI's\n~40 threadpool threads for the full wait and would starve every other\nroute. A parked coroutine costs a socket, which is what makes this\naffordable on a t3.small.\n\nOrder matters. Subscribing *before* reading Postgres is what closes the\nrace where a bill finishes between the read and the subscribe; such an\nevent is then still delivered rather than costing the client a full\ntimeout. The Postgres read is also the catch-up path — anything that\nfinished while the app was disconnected is in that first answer, which\nis why no event backlog has to be kept anywhere.",
     "operationId": "job_statuses_invoices_extract_status_post",
     "requestBody": {
      "content": {
@@ -11480,7 +11868,7 @@
   },
   "/invoices/image/{path}": {
    "get": {
-    "description": "A bill photo.\n\n`get_current_tenant_id`, not `get_current_tenant`: the handler only\nneeds the id, and the light dependency is cached (core/cache.py) so a\nhit costs no query at all.\n\nThis is the one endpoint a screen fires N times at once \u2014 the capture\nhistory requests a thumbnail per visible card. With a full Tenant read\nand a connection held across the storage fetch, a dozen cards\nexhausted the pool (size 5 + overflow 5) and the NEXT login queued 30s\nand timed out. Hence also the release below: on a cache miss the\ndependency has opened a transaction, and holding it through an R2\nround trip is the DAS-20 mistake in a different place.",
+    "description": "A bill photo.\n\n`get_current_tenant_id`, not `get_current_tenant`: the handler only\nneeds the id, and the light dependency is cached (core/cache.py) so a\nhit costs no query at all.\n\nThis is the one endpoint a screen fires N times at once — the capture\nhistory requests a thumbnail per visible card. With a full Tenant read\nand a connection held across the storage fetch, a dozen cards\nexhausted the pool (size 5 + overflow 5) and the NEXT login queued 30s\nand timed out. Hence also the release below: on a cache miss the\ndependency has opened a transaction, and holding it through an R2\nround trip is the DAS-20 mistake in a different place.",
     "operationId": "get_image_invoices_image__path__get",
     "parameters": [
      {
@@ -11635,7 +12023,7 @@
   },
   "/invoices/vendor-lookup": {
    "post": {
-    "description": "Prefetched by the review screen so Save can open the GSTIN\nconfirmation with no wait. Advisory only \u2014 POST \"\" re-decides.",
+    "description": "Prefetched by the review screen so Save can open the GSTIN\nconfirmation with no wait. Advisory only — POST \"\" re-decides.",
     "operationId": "lookup_vendor_invoices_vendor_lookup_post",
     "requestBody": {
      "content": {
@@ -12708,7 +13096,7 @@
   },
   "/voice-orders/jobs/{job_id}": {
    "get": {
-    "description": "With `?wait=true`, held open until this job changes state (DAS-21).\n\nDeliberately a flag on this route rather than extraction's separate\nPOST /extract/status. That endpoint exists because a batch of a hundred\nbills needs *one* request for all of them, and so had to shed the result\npayload to stay cheap. A voice order is a single job the shopkeeper is\nstaring at: there is nothing to batch, the app already calls this route\nwith this id, and the finished order riding along in the same answer is a\nsaving here rather than the amplification it would be there.\n\n`async def` for the same reason as extraction's: a held synchronous\nrequest pins one of FastAPI's ~40 threadpool threads for the full wait.\nOrder matters the same way too \u2014 subscribe first, then read, so a job\nthat finishes in between is still delivered instead of costing a full\ntimeout, and the read is the catch-up path for a reconnecting app.",
+    "description": "With `?wait=true`, held open until this job changes state (DAS-21).\n\nDeliberately a flag on this route rather than extraction's separate\nPOST /extract/status. That endpoint exists because a batch of a hundred\nbills needs *one* request for all of them, and so had to shed the result\npayload to stay cheap. A voice order is a single job the shopkeeper is\nstaring at: there is nothing to batch, the app already calls this route\nwith this id, and the finished order riding along in the same answer is a\nsaving here rather than the amplification it would be there.\n\n`async def` for the same reason as extraction's: a held synchronous\nrequest pins one of FastAPI's ~40 threadpool threads for the full wait.\nOrder matters the same way too — subscribe first, then read, so a job\nthat finishes in between is still delivered instead of costing a full\ntimeout, and the read is the catch-up path for a reconnecting app.",
     "operationId": "get_voice_order_job_voice_orders_jobs__job_id__get",
     "parameters": [
      {

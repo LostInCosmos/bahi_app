@@ -42,6 +42,15 @@ class AccountInfo {
   /// fails over it.
   final String? referral;
 
+  /// The shop's contact email and when it was verified with a code (DAS-233).
+  /// Separate from the login [email]. Null from a server older than the
+  /// fields, and until the shop verifies one.
+  final String? contactEmail;
+  final DateTime? contactEmailVerifiedAt;
+
+  /// Whether the shop has a verified contact email.
+  bool get contactEmailVerified => contactEmail != null && contactEmailVerifiedAt != null;
+
   /// This account with the signup answer's `referral` set (DAS-230). It is not an account field, so it is never read from the
   /// account object (the drift test would flag it).
   AccountInfo withReferral(String? referral) => AccountInfo(
@@ -58,6 +67,8 @@ class AccountInfo {
         publicPosterUrl: publicPosterUrl,
         referralCode: referralCode,
         referral: referral,
+        contactEmail: contactEmail,
+        contactEmailVerifiedAt: contactEmailVerifiedAt,
       );
 
   AccountInfo({
@@ -74,6 +85,8 @@ class AccountInfo {
     this.publicPosterUrl,
     this.referralCode,
     this.referral,
+    this.contactEmail,
+    this.contactEmailVerifiedAt,
   });
 
   factory AccountInfo.fromJson(Map<String, dynamic> json) => AccountInfo(
@@ -91,6 +104,8 @@ class AccountInfo {
             ? json.str('public_poster_url')
             : _posterOf(json.str('public_stock_url')),
         referralCode: json.str('referral_code'),
+        contactEmail: json.str('contact_email'),
+        contactEmailVerifiedAt: json.utcLenient('contact_email_verified_at'),
       );
 
   static String? _posterOf(String? stockUrl) =>

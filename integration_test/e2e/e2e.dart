@@ -5,6 +5,8 @@
 // Run by `tool/e2e/run.sh`, never by `flutter test`. Each flow file is one
 // `e2eFlow`, and Patrol's orchestrator wipes the app's data before each one,
 // so every flow starts as on a fresh install and signs in for itself.
+import 'dart:io';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -23,6 +25,7 @@ abstract final class E2E {
   static const baseUrl = String.fromEnvironment('E2E_BASE_URL', defaultValue: 'http://10.0.2.2:8000');
   static const email = String.fromEnvironment('E2E_EMAIL', defaultValue: 'e2e@dastavez.test');
   static const password = String.fromEnvironment('E2E_PASSWORD', defaultValue: 'e2e-test-123');
+  static const mailUrl = String.fromEnvironment('E2E_MAIL_URL', defaultValue: 'http://10.0.2.2:9000');
   static const signupEmail = String.fromEnvironment('E2E_SIGNUP_EMAIL', defaultValue: 'e2e-signup@dastavez.test');
   static const signupShop = String.fromEnvironment('E2E_SIGNUP_SHOP', defaultValue: 'E2E Signup Shop');
   static const product = String.fromEnvironment('E2E_PRODUCT', defaultValue: 'E2E PARACETAMOL 500MG');
@@ -218,4 +221,25 @@ Future<void> cartToReview(PatrolIntegrationTester $, {String units = '1'}) async
   await $(ListTile).containing(E2E.product).$(IconButton).tap();
   await field($, 'Units').enterText(units);
   await $('Add').tap();
+}
+
+/// The newest code the fake mailer wrote for [email] (DAS-233), read through
+/// run.sh's mailbox helper; the server sends no real mail. Waits up to 20 s.
+Future<String> mailedCode(String email) async {
+  final until = DateTime.now().add(const Duration(seconds: 20));
+  while (DateTime.now().isBefore(until)) {
+    final client = HttpClient();
+    try {
+      final req = await client.getUrl(Uri.parse('${E2E.mailUrl}/code?email=${Uri.encodeQueryComponent(email)}'));
+      final res = await req.close();
+      final body = await res.transform(const SystemEncoding().decoder).join();
+      if (res.statusCode == 200 && body.length == 6) return body;
+    } catch (_) {
+      // not up yet: try again
+    } finally {
+      client.close();
+    }
+    await Future<void>.delayed(const Duration(milliseconds: 700));
+  }
+  throw StateError('no mailed code for $email');
 }

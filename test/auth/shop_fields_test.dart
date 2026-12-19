@@ -71,6 +71,10 @@ void main() {
     await tester.pump();
     await tester.ensureVisible(find.widgetWithText(FilledButton, 'Create account'));
     await tester.tap(find.widgetWithText(FilledButton, 'Create account'));
+    await tester.pump();
+    await tester.pump(const Duration(seconds: 1));
+    // A new shop is offered the optional email step (DAS-233): skip it.
+    if (find.byKey(const Key('verify-skip')).evaluate().isNotEmpty) await tester.tap(find.byKey(const Key('verify-skip')));
     await tester.pumpAndSettle();
   }
 

@@ -8,8 +8,10 @@ import '../../../core/widgets/inline_message.dart';
 import '../../../core/config/legal_documents.dart';
 import '../widgets/referral_card.dart';
 import '../widgets/stock_page_card.dart';
+import '../data/account_email_api.dart';
 import '../data/auth_api.dart';
 import '../models/account.dart';
+import '../widgets/verify_email_sheet.dart';
 import 'legal_screen.dart';
 import 'sign_out.dart';
 
@@ -147,6 +149,8 @@ class _AccountScreenState extends State<AccountScreen> {
                       padding: const EdgeInsets.only(bottom: Spacing.l),
                       child: Text('Signed in as ${_account!.email}', style: Theme.of(context).textTheme.bodyMedium),
                     ),
+                  const _VerifiedEmailCard(),
+                  const SizedBox(height: Spacing.l),
                   if (_account?.referralCode != null) ...[
                     ReferralCard(code: _account!.referralCode!),
                     const SizedBox(height: Spacing.xl),
@@ -339,4 +343,62 @@ class _DeleteAccountDialogState extends State<_DeleteAccountDialog> {
       ],
     );
   }
+}
+
+/// The shop's contact email (DAS-233): which address is verified, with Change,
+/// or a Verify email button while there is none. The same sheet as Home's.
+class _VerifiedEmailCard extends StatelessWidget {
+  const _VerifiedEmailCard();
+
+  @override
+  Widget build(BuildContext context) {
+    return ListenableBuilder(
+      listenable: ContactEmailStatus.instance,
+      builder: (context, _) {
+        final status = ContactEmailStatus.instance;
+        final verified = status.verified;
+        // Nothing to show until the account has been read (or on a server
+        // that does not know the fields).
+        if (verified == null) return const SizedBox.shrink();
+        final cs = Theme.of(context).colorScheme;
+        final at = status.verifiedAt?.toLocal();
+        return Card(
+          key: const Key('verified-email-card'),
+          margin: EdgeInsets.zero,
+          child: Padding(
+            padding: const EdgeInsets.all(Spacing.m),
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text('Verified email', style: Theme.of(context).textTheme.titleMedium),
+              const SizedBox(height: 6),
+              if (verified) ...[
+                Row(children: [
+                  const Icon(Icons.verified, color: Color(0xFF5BC27A), size: 20),
+                  const SizedBox(width: 8),
+                  Expanded(child: Text(status.email ?? '')),
+                ]),
+                if (at != null)
+                  Text('Verified on ${at.day} ${_months[at.month - 1]} ${at.year}', style: TextStyle(fontSize: 12, color: cs.onSurfaceVariant)),
+                const SizedBox(height: 8),
+                OutlinedButton(
+                  key: const Key('change-email'),
+                  onPressed: () => showVerifyEmailSheet(context, currentEmail: status.email),
+                  child: const Text('Change'),
+                ),
+              ] else ...[
+                Text('Not verified. Add an email so we can reach you and you can recover your account.', style: TextStyle(color: cs.onSurfaceVariant)),
+                const SizedBox(height: 8),
+                FilledButton(
+                  key: const Key('verify-email-account'),
+                  onPressed: () => showVerifyEmailSheet(context, initialEmail: status.suggestion),
+                  child: const Text('Verify email'),
+                ),
+              ],
+            ]),
+          ),
+        );
+      },
+    );
+  }
+
+  static const _months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 }

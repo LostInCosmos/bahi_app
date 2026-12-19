@@ -48,7 +48,7 @@ export E2E_CUSTOMERS="${E2E_CUSTOMERS:-1}"   # the server seeds the second shop 
 SERIAL="emulator-5554"
 PACKAGE="com.dastavez.app"
 RUN_DIR="$APP_DIR/build/e2e/$(date +%Y%m%d-%H%M%S)"
-ALL_FLOWS=(flow_01_signup flow_02_photograph flow_03_sell flow_04_export flow_05_logout_login flow_06_folder_upload flow_07_corrections flow_08_sell_loose flow_09_sell_unstocked flow_10_schedule flow_11_blank_subtotal flow_12_home flow_13_stale_removed flow_14_already_saved flow_15_purchases_search flow_16_edit_sale flow_17_customers flow_18_customer_rx flow_19_customers_other_shop flow_20_customer_code flow_21_day_page flow_23_sales_search flow_24_multi_bills flow_25_referral flow_26_add_medicine)
+ALL_FLOWS=(flow_01_signup flow_02_photograph flow_03_sell flow_04_export flow_05_logout_login flow_06_folder_upload flow_07_corrections flow_08_sell_loose flow_09_sell_unstocked flow_10_schedule flow_11_blank_subtotal flow_12_home flow_13_stale_removed flow_14_already_saved flow_15_purchases_search flow_16_edit_sale flow_17_customers flow_18_customer_rx flow_19_customers_other_shop flow_20_customer_code flow_21_day_page flow_23_sales_search flow_24_multi_bills flow_25_referral flow_26_add_medicine flow_27_verify_email)
 FLOWS=("$@"); [ $# -eq 0 ] && FLOWS=("${ALL_FLOWS[@]}")
 
 say() { printf '\n== %s\n' "$*"; }
@@ -70,6 +70,7 @@ until mkdir "$HEAVY_LOCK" 2>/dev/null; do
 done
 echo "e2e run.sh in $(pwd) since $(date '+%H:%M') (pid $$)" >"$HEAVY_LOCK/owner"
 cleanup() {
+  [ -n "${MAILBOX_PID:-}" ] && kill "$MAILBOX_PID" 2>/dev/null
   if [ "${E2E_KEEP_EMULATOR:-}" != 1 ]; then
     adb -s "$SERIAL" emu kill >/dev/null 2>&1
     (cd "$APP_DIR/android" && ./gradlew --stop >/dev/null 2>&1)
@@ -122,6 +123,10 @@ if [ -z "$BILL" ]; then
 fi
 [ -f "$BILL" ] || die "bill image not found: $BILL"
 CAMERA="${E2E_CAMERA:-imagefile}"
+# DAS-233: the fake mailer's codes, served to the emulator (see tool/e2e/mailbox.py).
+MAIL_PORT=$((PORT + 1000))
+python3 "$APP_DIR/tool/e2e/mailbox.py" "$E2E_DIR/api.log" "$MAIL_PORT" >/dev/null 2>&1 &
+MAILBOX_PID=$!
 
 # --- 2. the emulator ---------------------------------------------------------
 booted() { [ "$(adb -s $SERIAL shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')" = 1 ]; }
@@ -170,6 +175,7 @@ adb -s $SERIAL uninstall "$PACKAGE" >/dev/null 2>&1 || true
 # --- 3. the flows ------------------------------------------------------------
 DEFINES=(
   --dart-define "E2E_BASE_URL=http://10.0.2.2:$PORT"
+  --dart-define "E2E_MAIL_URL=http://10.0.2.2:$MAIL_PORT"
   --dart-define "E2E_EMAIL=$(seed login.email)"
   --dart-define "E2E_PASSWORD=$(seed login.password)"
   --dart-define "E2E_PRODUCT=$(seed products.0.name)"

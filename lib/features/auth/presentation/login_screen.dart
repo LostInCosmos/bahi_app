@@ -13,6 +13,7 @@ import '../../../core/widgets/busy_button.dart';
 import '../../../core/widgets/dastavez_logo.dart';
 import '../data/auth_api.dart';
 import '../models/account.dart';
+import '../widgets/verify_email_sheet.dart';
 import 'legal_acceptance_screen.dart';
 import 'legal_screen.dart';
 
@@ -98,6 +99,12 @@ class _LoginScreenState extends State<LoginScreen> {
           content: Text('Code not found, you can continue without it'),
           duration: Duration(seconds: 8),
         ));
+      }
+      // An optional step for a new shop (DAS-233): verify the email now, or
+      // skip and do it later from Home or Account. Nothing waits on it.
+      if (_signupMode && account != null) {
+        await showVerifyEmailSheet(context, initialEmail: _emailController.text.trim(), signup: true);
+        if (!mounted) return;
       }
       if (account?.needsLegalAcceptance == true) {
         // The documents changed since this shop accepted them (DAS-104):

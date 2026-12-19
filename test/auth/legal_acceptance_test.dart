@@ -159,6 +159,10 @@ void main() {
       final create = find.widgetWithText(FilledButton, 'Create account');
       await tester.ensureVisible(create);
       await tester.tap(create);
+      await tester.pump();
+      await tester.pump(const Duration(seconds: 1));
+      // The optional email step (DAS-233): skip it.
+      await tester.tap(find.byKey(const Key('verify-skip')));
       await tester.pumpAndSettle();
       expect(signupBody?['legal_version'], kLegalVersion);
       expect(find.text('HOME'), findsOneWidget);
