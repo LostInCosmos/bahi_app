@@ -6,6 +6,7 @@ import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 
 import 'package:gst_bill_app/core/api/api_client.dart';
+import 'details_sheet.dart';
 import 'package:gst_bill_app/features/sales/models/sale.dart';
 import 'package:gst_bill_app/features/sales/models/sale_totals.dart';
 import 'package:gst_bill_app/features/sales/presentation/sale_receipt_screen.dart';
@@ -46,7 +47,8 @@ void main() {
     tallPhone(tester);
     final cart = [CartEntry(productBatchId: 1, productName: 'Dolo', qty: 2, rate: 100, gstPct: 12)];
     await tester.pumpWidget(MaterialApp(home: SaleReviewScreen(cart: cart)));
-    expect(find.text('₹200.00'), findsNWidgets(2), reason: 'the line and the total');
+    expect(find.text('₹200.00'), findsNWidgets(2), reason: 'the line and the bar total');
+    await openDetails(tester);
     expect(find.text('Includes GST ₹21.42'), findsOneWidget);
     expect(find.text('Items'), findsNothing, reason: 'nothing was taken off, so no breakdown');
   });
@@ -57,29 +59,34 @@ void main() {
     expect(find.text('10% off'), findsOneWidget);
     expect(find.text('₹180.00'), findsOneWidget, reason: 'the discounted line');
 
+    await openDetails(tester);
     await tester.enterText(find.widgetWithText(TextField, 'Discount on whole sale'), '15');
     await tester.pump();
     expect(find.text('₹285.00'), findsOneWidget);
     expect(find.text('−₹20.00'), findsOneWidget);
     expect(find.text('−₹15.00'), findsOneWidget);
-    expect(find.text('₹250.00'), findsOneWidget);
+    expect(find.text('₹250.00'), findsWidgets, reason: 'the bar and the sheet');
     expect(find.text('Includes GST ₹26.80'), findsOneWidget);
 
     // Switching to % re-reads the same number: 15% of the 265 left.
     await tester.tap(find.text('%').last);
     await tester.pump();
     expect(find.text('−₹39.75'), findsOneWidget);
-    expect(find.text('₹225.25'), findsOneWidget);
+    expect(find.text('₹225.25'), findsWidgets);
   });
 
   testWidgets('checkout: a discount bigger than the sale is refused and cannot be completed', (tester) async {
     tallPhone(tester);
     await tester.pumpWidget(MaterialApp(home: SaleReviewScreen(cart: _cart())));
+    await openDetails(tester);
     await tester.enterText(find.widgetWithText(TextField, 'Discount on whole sale'), '400');
     await tester.pump();
     await tester.pump(const Duration(seconds: 1));
     expect(find.text('More than the sale (₹265.00)'), findsOneWidget);
-    expect(tester.widget<FilledButton>(find.byType(FilledButton)).onPressed, isNull);
+    expect(tester.widget<FilledButton>(find.widgetWithText(FilledButton, 'Complete sale')).onPressed, isNull);
+    await doneDetails(tester);
+    expect(find.text('Fix the discount on the whole sale'), findsOneWidget, reason: 'the bar says why');
+    expect(tester.widget<FilledButton>(find.widgetWithText(FilledButton, 'Complete sale')).onPressed, isNull);
   });
 
   testWidgets('complete sale sends each discount as typed and the rate as the price', (tester) async {
@@ -87,8 +94,10 @@ void main() {
     Map<String, dynamic>? body;
     await http.runWithClient(() async {
       await tester.pumpWidget(MaterialApp(home: SaleReviewScreen(cart: _cart())));
+      await openDetails(tester);
       await tester.enterText(find.widgetWithText(TextField, 'Discount on whole sale'), '15');
       await tester.pump();
+      await doneDetails(tester);
       await tester.tap(find.text('Complete sale'));
       await tester.pumpAndSettle();
     }, () => MockClient((req) async {
@@ -205,6 +214,7 @@ void main() {
       answer = 422;
       await tester.tap(find.text('Complete sale'));
       await tester.pumpAndSettle();
+      await doneDetails(tester); // the refused phone opened the details sheet
       answer = 200;
       await tester.tap(find.text('Complete sale'));
       await tester.pumpAndSettle();

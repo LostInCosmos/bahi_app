@@ -145,6 +145,19 @@ Future<void> hideKeyboard(PatrolIntegrationTester $) async {
 /// lays its own row out; Sell uses a ListTile inside one).
 final _stockChip = RegExp(r'^[\d,]+ (in stock|tablets?|capsules?|units?)$');
 
+/// The bill's details sheet (DAS-232): customer, discount, paid by, date,
+/// doctor, GSTIN. Opened from the bar; Done closes it.
+Future<void> openDetails(PatrolIntegrationTester $) async {
+  await $(const ValueKey('bill-details')).tap();
+  await $(const ValueKey('bill-details-done')).waitUntilVisible();
+}
+
+Future<void> doneDetails(PatrolIntegrationTester $) async {
+  await reveal($, find.byKey(const ValueKey('bill-details-done')));
+  await $(const ValueKey('bill-details-done')).tap();
+  await $.pumpAndSettle();
+}
+
 /// Brings [target] on screen in the page's main list, whatever the text size
 /// (Patrol's scrollTo picks the wrong Scrollable on some screens at 1.5x).
 Future<void> reveal(PatrolIntegrationTester $, Finder target) async {

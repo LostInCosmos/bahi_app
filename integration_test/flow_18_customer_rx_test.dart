@@ -26,6 +26,7 @@ void main() {
 
     // --- a sale for E2E ASHA, with a new prescription made inline -------------
     await cartToReview($);
+    await openDetails($);
     await reveal($, find.byKey(const ValueKey('sale-pick-customer')));
     await $(const ValueKey('sale-pick-customer')).tap();
     await $('E2E ASHA').waitUntilVisible();
@@ -61,6 +62,7 @@ void main() {
     await $(find.textContaining('Dr Mehta'))
         .waitUntilVisible(timeout: const Duration(seconds: 90));
     await steps.shot('review-with-rx');
+    await doneDetails($);
     await $('Complete sale').scrollTo().tap();
     await $('Sale complete')
         .waitUntilVisible(timeout: const Duration(seconds: 30));
@@ -69,6 +71,7 @@ void main() {
 
     // --- a new customer made from the Customer card: no name/phone boxes any more ---
     await cartToReview($);
+    await openDetails($);
     expect($('Buyer name (optional)').exists, isFalse,
         reason: 'one Customer card, no name or phone boxes');
     await steps.shot('review-card-empty');
@@ -81,6 +84,7 @@ void main() {
     await $('Save').tap();
     await $(const ValueKey('sale-customer-label')).waitUntilVisible();
     await steps.shot('review-card-new-customer');
+    await doneDetails($);
     await $('Complete sale').scrollTo().tap();
     await $('Sale complete')
         .waitUntilVisible(timeout: const Duration(seconds: 30));
@@ -127,8 +131,10 @@ void main() {
 
     // Edit sale: it keeps the customer; then remove the customer (unlink).
     await $('Edit sale').tap();
+    await openDetails($);
     await $(const ValueKey('sale-customer-label')).waitUntilVisible();
-    await $('Save changes').scrollTo().tap();
+    await doneDetails($);
+    await $('Save changes').tap();
     await $(find.textContaining('Edited ·'))
         .waitUntilVisible(timeout: const Duration(seconds: 30));
     await $(BackButton).tap(); // the receipt closes to the customer's page
@@ -137,8 +143,10 @@ void main() {
 
     await $(find.textContaining('with prescription')).tap();
     await $('Edit sale').tap();
+    await openDetails($);
     await $(const ValueKey('sale-unlink-customer')).tap();
-    await $('Save changes').scrollTo().tap();
+    await doneDetails($);
+    await $('Save changes').tap();
     await $(find.textContaining('Edited ·'))
         .waitUntilVisible(timeout: const Duration(seconds: 30));
     await $(BackButton).tap();

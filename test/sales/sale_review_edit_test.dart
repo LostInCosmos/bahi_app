@@ -4,6 +4,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:gst_bill_app/features/sales/models/sale.dart';
 import 'package:gst_bill_app/features/sales/models/sale_totals.dart';
 import 'package:gst_bill_app/features/sales/presentation/sale_review_screen.dart';
+import 'details_sheet.dart';
 
 /// DAS-111, added 2026-10-25: a line on the review screen can be edited —
 /// qty, price and its own discount — by the rules of the sheet that added it.
@@ -104,9 +105,11 @@ void main() {
 
   testWidgets('Cancel changes nothing; the whole-sale discount and buyer survive an edit', (tester) async {
     final cart = await open(tester);
+    await openDetails(tester);
     await tester.enterText(field('Buyer name (optional)'), 'Ravi');
     await tester.enterText(field('Discount on whole sale'), '5');
     await tester.pump();
+    await doneDetails(tester);
 
     await editLine(tester, 0);
     await tester.enterText(field('Qty'), '7');
@@ -120,7 +123,8 @@ void main() {
     await tester.tap(find.widgetWithText(FilledButton, 'Save'));
     await tester.pumpAndSettle();
     expect(cart[0].qty, 3);
-    expect(find.text('Ravi'), findsOneWidget);
+    expect(find.textContaining('Ravi'), findsOneWidget, reason: 'the bar names the buyer');
+    await openDetails(tester);
     expect(tester.widget<TextField>(field('Discount on whole sale')).controller!.text, '5');
   });
 

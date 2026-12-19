@@ -17,6 +17,7 @@ import 'package:gst_bill_app/features/sales/data/sale_api.dart';
 import 'package:gst_bill_app/features/sales/models/sale.dart';
 import 'package:gst_bill_app/features/sales/presentation/sale_receipt_screen.dart';
 import 'package:gst_bill_app/features/sales/presentation/sale_review_screen.dart';
+import '../sales/details_sheet.dart';
 
 http.Response _json(Object body, [int status = 200]) =>
     http.Response(jsonEncode(body), status,
@@ -428,6 +429,7 @@ void main() {
           ]),
         ));
         await tester.pump();
+        await openDetails(tester);
         expect(find.text('Buyer name (optional)'), findsNothing,
             reason: 'one Customer card, no name or phone boxes');
         expect(find.text('Customer'), findsOneWidget);
@@ -444,6 +446,7 @@ void main() {
         await _settle(tester);
         await tester.tap(find.text('2026-11-20 · Dr Mehta'));
         await _settle(tester);
+        await doneDetails(tester);
 
         await tester.tap(find.text('Complete sale'));
         await _settle(tester);
@@ -465,6 +468,7 @@ void main() {
               gstPct: 12)
         ]),
       ));
+      await openDetails(tester);
       expect(find.byKey(const ValueKey('sale-pick-customer')), findsNothing);
       expect(find.text('Customer phone (optional)'), findsOneWidget);
     });

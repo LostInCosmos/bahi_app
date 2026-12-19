@@ -55,6 +55,10 @@ class SaleReviewScreen extends StatefulWidget {
   /// Add item pressed (bill page only).
   final VoidCallback? onAddItem;
 
+  /// The voice-sale button beside Add item (bill page only; shown when the
+  /// shop has voice on).
+  final VoidCallback? onVoice;
+
   /// The sale was saved: its id, and the names the server said went beyond stock.
   final void Function(int saleId, List<String> oversold)? onSaved;
 
@@ -68,6 +72,7 @@ class SaleReviewScreen extends StatefulWidget {
     this.bill,
     this.bills,
     this.onAddItem,
+    this.onVoice,
     this.onSaved,
     this.onSaving,
   });
@@ -311,6 +316,7 @@ class _SaleReviewScreenState extends State<SaleReviewScreen> {
     _buyerPhoneController.dispose();
     _doctorController.dispose();
     _saleDiscountController.dispose();
+    _sheetTick.dispose();
     super.dispose();
   }
 
@@ -458,6 +464,7 @@ class _SaleReviewScreenState extends State<SaleReviewScreen> {
           detail is String &&
           e.field == 'sale_date') {
         setState(() => _dateError = detail);
+        unawaited(_openDetails());
       } else if (detail is Map && detail['error'] == 'key_reused') {
         // The cart changed after a send whose answer was lost (DAS-225).
         setState(() => _message =
@@ -465,6 +472,7 @@ class _SaleReviewScreenState extends State<SaleReviewScreen> {
       } else if (detail is Map && detail['error'] == 'date_outside_month') {
         setState(() => _dateError =
             '${detail['message'] ?? 'A bill can only move within its own month.'}');
+        unawaited(_openDetails());
       } else if (detail is Map && detail['error'] == 'insufficient_stock') {
         setState(() => _message = 'Not enough stock for ${detail['product_name']}: '
             'requested ${detail['requested']}, available ${detail['available']}.');
@@ -474,11 +482,13 @@ class _SaleReviewScreenState extends State<SaleReviewScreen> {
           detail is String &&
           e.field == 'doctor_name') {
         setState(() => _doctorError = detail);
+        unawaited(_openDetails());
       } else if (e.statusCode == 422 &&
           detail is String &&
           (e.field == 'buyer_phone' ||
               (e.field == null && detail.toLowerCase().contains('phone')))) {
         setState(() => _phoneError = detail);
+        unawaited(_openDetails());
       } else if (detail is Map && detail['error'] == 'bad_discount') {
         setState(() => _message =
             'The discount is more than the amount it is taken from. Check it and try again.');
@@ -687,15 +697,31 @@ class _SaleReviewScreenState extends State<SaleReviewScreen> {
       children: [
         if (unsure != null) unsure,
         if (embedded) ...[
-          SizedBox(
-            width: double.infinity,
-            child: FilledButton.icon(
-              key: const ValueKey('bill-add-item'),
-              onPressed: _saving ? null : widget.onAddItem,
-              icon: const Icon(Icons.add),
-              label: const Text('Add item'),
+          Row(children: [
+            Expanded(
+              child: FilledButton.icon(
+                key: const ValueKey('bill-add-item'),
+                onPressed: _saving ? null : widget.onAddItem,
+                icon: const Icon(Icons.add),
+                label: const Text('Add item'),
+              ),
             ),
-          ),
+            if (widget.onVoice != null)
+              ValueListenableBuilder<bool>(
+                valueListenable: ApiClient.instance.voiceEnabledNotifier,
+                builder: (context, voiceOn, _) => voiceOn
+                    ? Padding(
+                        padding: const EdgeInsets.only(left: Spacing.s),
+                        child: IconButton.filledTonal(
+                          key: const ValueKey('voice-sale'),
+                          tooltip: 'Voice sale',
+                          onPressed: _saving ? null : widget.onVoice,
+                          icon: const Icon(Icons.mic),
+                        ),
+                      )
+                    : const SizedBox.shrink(),
+              ),
+          ]),
           const SizedBox(height: Spacing.s),
           if (widget.cart.isEmpty)
             Padding(
@@ -733,101 +759,246 @@ class _SaleReviewScreenState extends State<SaleReviewScreen> {
             icon: const Icon(Icons.add_circle_outline),
             label: const Text('Add item'),
           ),
-        const SizedBox(height: Spacing.s),
-        DiscountField(
-          label: 'Discount on whole sale',
-          controller: _saleDiscountController,
-          kind: _saleDiscountKind,
-          onKindChanged: (k) => setState(() => _saleDiscountKind = k),
-          onChanged: () => setState(() {}),
-          errorText: totals.saleError,
-        ),
-        const SizedBox(height: Spacing.m),
-        _saleDateRow(context),
-        const SizedBox(height: Spacing.s),
-        Text('Paid by', style: Theme.of(context).textTheme.labelLarge),
-        const SizedBox(height: Spacing.xs),
-        SegmentedButton<PaymentMode>(
-          key: const ValueKey('payment-mode'),
-          style: const ButtonStyle(
-              visualDensity:
-                  VisualDensity(vertical: 2)), // 48 px tall (DAS-225)
-          segments: [
-            for (final m in PaymentMode.values)
-              ButtonSegment(value: m, label: Text(m.label)),
-          ],
-          selected: {_paymentMode},
-          onSelectionChanged: (s) => setState(() => _paymentMode = s.first),
-        ),
-        const SizedBox(height: Spacing.s),
-        if (kCustomersEnabled) ...[
-          _customerTile(context),
-          const SizedBox(height: Spacing.s),
-        ],
-        if (!kCustomersEnabled) ...[
-          TextField(
-            controller: _buyerNameController,
-            decoration:
-                const InputDecoration(labelText: 'Buyer name (optional)'),
-          ),
-          const SizedBox(height: Spacing.s),
-          TextField(
-            controller: _buyerPhoneController,
-            keyboardType: TextInputType.phone,
-            onChanged: (_) {
-              if (_phoneError != null) setState(() => _phoneError = null);
-            },
-            decoration: InputDecoration(
-                labelText: 'Customer phone (optional)', errorText: _phoneError),
-          ),
-          const SizedBox(height: Spacing.s),
-        ],
-        TextField(
-          controller: _doctorController,
-          textCapitalization: TextCapitalization.words,
-          maxLength: 200,
-          onChanged: (_) {
-            if (_doctorError != null) setState(() => _doctorError = null);
-          },
-          decoration: InputDecoration(
-              labelText: 'Prescribed by (optional)',
-              hintText: "Doctor's name",
-              counterText: '',
-              errorText: _doctorError),
-        ),
-        const SizedBox(height: Spacing.s),
-        TextField(
-          controller: _buyerGstinController,
-          decoration: const InputDecoration(
-              labelText:
-                  'Buyer GSTIN (optional — leave blank for a retail sale)'),
-        ),
-        const SizedBox(height: Spacing.m),
-        SaleTotalsCard(
-          items: totals.items,
-          itemDiscounts: totals.itemDiscounts,
-          saleDiscount: totals.saleDiscount,
-          tax: totals.tax,
-          total: totals.grandTotal,
-        ),
         ErrorText(_message),
-        if (!embedded) ...[
-          const SizedBox(height: Spacing.l),
-          _completeButton(totals),
-        ],
       ],
     );
-    if (!embedded) return list;
-    // On the bill page Complete sale stays at the bottom, in reach however
-    // long the bill is, with room left for the voice button (DAS-229).
+    // One page (DAS-232): the lines above, and below them a bar with the total
+    // and Complete sale. Everything else about the bill (customer, discount,
+    // how it was paid, the date, the doctor, the buyer's GSTIN, the sum) is in
+    // the details sheet the bar opens.
     return Column(children: [
       Expanded(child: list),
-      if (widget.cart.isNotEmpty)
-        Padding(
-          padding: const EdgeInsets.fromLTRB(Spacing.l, 0, 88, Spacing.m),
-          child: SizedBox(width: double.infinity, child: _completeButton(totals)),
-        ),
+      _bar(context, totals),
     ]);
+  }
+
+  /// Why Complete sale cannot be pressed, in a few words, or null.
+  String? _barProblem(SaleTotals totals) {
+    if (_dateError != null) return 'Check the sale date';
+    if (_phoneError != null) return 'Check the phone number';
+    if (_doctorError != null) return 'Check the doctor name';
+    if (totals.saleError != null) return 'Fix the discount on the whole sale';
+    if (totals.itemErrors.isNotEmpty) return 'Fix the discount on a line';
+    return null;
+  }
+
+  /// "3 items · Cash · Asha Verma": what the details sheet holds, at a glance.
+  String _barSummary(SaleTotals totals) {
+    final who = _customer?.label ??
+        (_buyerNameController.text.trim().isEmpty
+            ? 'No customer'
+            : _buyerNameController.text.trim());
+    final off = _saleDiscount;
+    return [
+      plural(widget.cart.length, 'item'),
+      _paymentMode.label,
+      who,
+      if (off != null && totals.saleError == null) _offLabel(off),
+    ].join(' · ');
+  }
+
+  Widget _bar(BuildContext context, SaleTotals totals) {
+    final theme = Theme.of(context);
+    final colors = theme.colorScheme;
+    final problem = _barProblem(totals);
+    final large = MediaQuery.textScalerOf(context).scale(1) >= 1.3;
+    final who = InkWell(
+      key: const ValueKey('bill-details'),
+      borderRadius: BorderRadius.circular(8),
+      onTap: _openDetails,
+      child: Padding(
+        padding: const EdgeInsets.symmetric(vertical: Spacing.xs),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Row(mainAxisSize: MainAxisSize.min, children: [
+              Flexible(
+                child: Text(rupees(totals.grandTotal),
+                    key: const ValueKey('bill-total'),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: theme.textTheme.titleLarge
+                        ?.copyWith(fontWeight: FontWeight.w800)),
+              ),
+              Icon(Icons.expand_less, color: colors.onSurfaceVariant),
+            ]),
+            Text(problem ?? _barSummary(totals),
+                key: const ValueKey('bill-summary'),
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis,
+                style: theme.textTheme.bodySmall?.copyWith(
+                    color: problem != null
+                        ? colors.error
+                        : colors.onSurfaceVariant)),
+          ],
+        ),
+      ),
+    );
+    return Material(
+      elevation: 8,
+      color: colors.surfaceContainer,
+      child: SafeArea(
+        top: false,
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(
+              Spacing.l, Spacing.s, Spacing.l, Spacing.s),
+          child: large
+              ? Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                      who,
+                      const SizedBox(height: Spacing.s),
+                      SizedBox(
+                          width: double.infinity,
+                          child: _completeButton(totals)),
+                    ])
+              : Row(children: [
+                  Expanded(child: who),
+                  const SizedBox(width: Spacing.m),
+                  _completeButton(totals),
+                ]),
+        ),
+      ),
+    );
+  }
+
+  /// Rebuilds the open details sheet when the form behind it changes.
+  final _sheetTick = ValueNotifier<int>(0);
+  bool _sheetOpen = false;
+
+  @override
+  void setState(VoidCallback fn) {
+    super.setState(fn);
+    _sheetTick.value++;
+  }
+
+  Future<void> _openDetails() async {
+    if (_sheetOpen) return;
+    _sheetOpen = true;
+    await showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      useSafeArea: true,
+      showDragHandle: true,
+      builder: (ctx) => AnimatedBuilder(
+        animation: _sheetTick,
+        builder: (ctx, _) => _detailsSheet(ctx),
+      ),
+    );
+    _sheetOpen = false;
+    if (mounted) setState(() {}); // the bar's summary follows what was typed
+  }
+
+  Widget _detailsSheet(BuildContext context) {
+    final totals = _totals;
+    return Padding(
+      padding: EdgeInsets.only(bottom: MediaQuery.viewInsetsOf(context).bottom),
+      child: SingleChildScrollView(
+        key: const ValueKey('bill-details-sheet'),
+        padding: const EdgeInsets.fromLTRB(
+            Spacing.l, 0, Spacing.l, Spacing.l),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+                _editing != null
+                    ? 'Edit sale ${_editing!.saleNo} · details'
+                    : '${_bill?.label ?? 'Sale'} · details',
+                style: Theme.of(context).textTheme.titleMedium),
+            const SizedBox(height: Spacing.m),
+            if (kCustomersEnabled) ...[
+              _customerTile(context),
+              const SizedBox(height: Spacing.s),
+            ],
+            if (!kCustomersEnabled) ...[
+              TextField(
+                controller: _buyerNameController,
+                onChanged: (_) => setState(() {}),
+                decoration:
+                    const InputDecoration(labelText: 'Buyer name (optional)'),
+              ),
+              const SizedBox(height: Spacing.s),
+              TextField(
+                controller: _buyerPhoneController,
+                keyboardType: TextInputType.phone,
+                onChanged: (_) {
+                  if (_phoneError != null) setState(() => _phoneError = null);
+                },
+                decoration: InputDecoration(
+                    labelText: 'Customer phone (optional)',
+                    errorText: _phoneError),
+              ),
+              const SizedBox(height: Spacing.s),
+            ],
+            DiscountField(
+              label: 'Discount on whole sale',
+              controller: _saleDiscountController,
+              kind: _saleDiscountKind,
+              onKindChanged: (k) => setState(() => _saleDiscountKind = k),
+              onChanged: () => setState(() {}),
+              errorText: totals.saleError,
+            ),
+            const SizedBox(height: Spacing.m),
+            Text('Paid by', style: Theme.of(context).textTheme.labelLarge),
+            const SizedBox(height: Spacing.xs),
+            SegmentedButton<PaymentMode>(
+              key: const ValueKey('payment-mode'),
+              style: const ButtonStyle(
+                  visualDensity:
+                      VisualDensity(vertical: 2)), // 48 px tall (DAS-225)
+              segments: [
+                for (final m in PaymentMode.values)
+                  ButtonSegment(value: m, label: Text(m.label)),
+              ],
+              selected: {_paymentMode},
+              onSelectionChanged: (s) => setState(() => _paymentMode = s.first),
+            ),
+            const SizedBox(height: Spacing.m),
+            _saleDateRow(context),
+            const SizedBox(height: Spacing.s),
+            TextField(
+              controller: _doctorController,
+              textCapitalization: TextCapitalization.words,
+              maxLength: 200,
+              onChanged: (_) {
+                if (_doctorError != null) setState(() => _doctorError = null);
+              },
+              decoration: InputDecoration(
+                  labelText: 'Prescribed by (optional)',
+                  hintText: "Doctor's name",
+                  counterText: '',
+                  errorText: _doctorError),
+            ),
+            const SizedBox(height: Spacing.s),
+            TextField(
+              controller: _buyerGstinController,
+              decoration: const InputDecoration(
+                  labelText:
+                      'Buyer GSTIN (optional — leave blank for a retail sale)'),
+            ),
+            const SizedBox(height: Spacing.m),
+            SaleTotalsCard(
+              items: totals.items,
+              itemDiscounts: totals.itemDiscounts,
+              saleDiscount: totals.saleDiscount,
+              tax: totals.tax,
+              total: totals.grandTotal,
+            ),
+            const SizedBox(height: Spacing.m),
+            SizedBox(
+              width: double.infinity,
+              child: FilledButton(
+                key: const ValueKey('bill-details-done'),
+                onPressed: () => Navigator.of(context).pop(),
+                child: const Text('Done'),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
   }
 
   Widget _completeButton(SaleTotals totals) => BusyFilledButton(

@@ -11,6 +11,7 @@ import 'package:gst_bill_app/core/api/api_client.dart';
 import 'package:gst_bill_app/core/config/sale_edit.dart';
 import 'package:gst_bill_app/features/sales/models/sale.dart';
 import 'package:gst_bill_app/features/sales/presentation/sale_receipt_screen.dart';
+import 'details_sheet.dart';
 
 /// DAS-214: Edit sale. PUT /sales/{id} replaces the bill, so the app sends
 /// the whole of it, each line with its batch and its discount in rupees, and
@@ -142,7 +143,7 @@ void main() {
       await tester.pumpAndSettle();
     }, () => server.client);
     expect(find.text('Edit sale S-0142'), findsOneWidget);
-    expect(find.text('Ramesh'), findsOneWidget);
+    expect(find.textContaining('Ramesh'), findsOneWidget, reason: 'the bar names the buyer');
     expect(find.text('Save changes'), findsOneWidget);
 
     await http.runWithClient(() async {
@@ -203,8 +204,10 @@ void main() {
 
     // Changed: back asks. Keep editing stays, Discard leaves, nothing saved.
     await openForm();
+    await openDetails(tester);
     await tester.enterText(find.widgetWithText(TextField, 'Ramesh'), 'Suresh');
     await tester.pump();
+    await doneDetails(tester);
     await tester.pageBack();
     await tester.pumpAndSettle();
     expect(find.text('Discard changes?'), findsOneWidget);

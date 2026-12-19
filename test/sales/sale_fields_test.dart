@@ -6,6 +6,7 @@ import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 
 import 'package:gst_bill_app/core/api/api_client.dart';
+import 'details_sheet.dart';
 import 'package:gst_bill_app/features/sales/data/sale_bill_pdf.dart';
 import 'package:gst_bill_app/features/sales/models/sale.dart';
 import 'package:gst_bill_app/features/sales/presentation/sale_review_screen.dart';
@@ -49,9 +50,11 @@ void main() {
     Map<String, dynamic>? body;
     await http.runWithClient(() async {
       await open(tester);
+      await openDetails(tester);
       await tester.tap(find.text('Online'));
       await tester.enterText(find.widgetWithText(TextField, 'Customer phone (optional)'), '98390 12345');
       await tester.enterText(find.widgetWithText(TextField, 'Prescribed by (optional)'), ' R. K. Gupta ');
+      await doneDetails(tester);
       await tester.tap(find.text('Complete sale'));
       await tester.pumpAndSettle();
     }, () => MockClient((req) async {
@@ -66,7 +69,9 @@ void main() {
   testWidgets("the server's refusal of the phone shows under the phone field", (tester) async {
     await http.runWithClient(() async {
       await open(tester);
+      await openDetails(tester);
       await tester.enterText(find.widgetWithText(TextField, 'Customer phone (optional)'), '12345');
+      await doneDetails(tester);
       await tester.tap(find.text('Complete sale'));
       await tester.pumpAndSettle();
       final phone = tester.widget<TextField>(find.widgetWithText(TextField, 'Customer phone (optional)'));
@@ -78,7 +83,9 @@ void main() {
   testWidgets("a refused doctor's name shows under that field", (tester) async {
     await http.runWithClient(() async {
       await open(tester);
+      await openDetails(tester);
       await tester.enterText(find.widgetWithText(TextField, 'Prescribed by (optional)'), 'Gupta');
+      await doneDetails(tester);
       await tester.tap(find.text('Complete sale'));
       await tester.pumpAndSettle();
       final doctor = tester.widget<TextField>(find.widgetWithText(TextField, 'Prescribed by (optional)'));
@@ -122,7 +129,9 @@ void main() {
     Map<String, dynamic>? body;
     await http.runWithClient(() async {
       await open(tester);
+      await openDetails(tester);
       expect(find.textContaining('· today'), findsOneWidget);
+      await doneDetails(tester);
       await tester.tap(find.text('Complete sale'));
       await tester.pumpAndSettle();
     }, () => MockClient((req) async {
@@ -136,6 +145,7 @@ void main() {
     Map<String, dynamic>? body;
     await http.runWithClient(() async {
       await open(tester);
+      await openDetails(tester);
       final day = await pickFirstOfMonth(tester);
       expect(find.textContaining('· changed'), findsOneWidget);
       await tester.tap(find.text('Use today'));
@@ -143,6 +153,7 @@ void main() {
       expect(find.textContaining('· today'), findsOneWidget);
 
       await pickFirstOfMonth(tester);
+      await doneDetails(tester);
       await tester.tap(find.text('Complete sale'));
       await tester.pumpAndSettle();
       expect(body!['sale_date'], '${day.year}-${day.month.toString().padLeft(2, '0')}-01');
@@ -156,11 +167,14 @@ void main() {
     var answer = _json({'detail': 'The sale date cannot be after today.', 'field': 'sale_date'}, 422);
     await http.runWithClient(() async {
       await open(tester);
+      await openDetails(tester);
       await pickFirstOfMonth(tester);
+      await doneDetails(tester);
       await tester.tap(find.text('Complete sale'));
       await tester.pumpAndSettle();
       expect(find.text('The sale date cannot be after today.'), findsOneWidget);
 
+      await doneDetails(tester);
       answer = _json({
         'detail': {'error': 'batch_expired', 'product_batch_id': 1, 'product_name': 'Dolo 650', 'expiry_date': '2026-09-30'},
       }, 422);

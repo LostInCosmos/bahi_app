@@ -360,6 +360,7 @@ class SalesScreenState extends State<SalesScreen> with TabScreen {
                   bill: b,
                   bills: store,
                   onAddItem: _addItem,
+                  onVoice: _openVoiceSale,
                   onSaving: (saving) {
                     if (mounted) {
                       setState(() => _savingId = saving
@@ -373,17 +374,6 @@ class SalesScreenState extends State<SalesScreen> with TabScreen {
           ),
         ),
       ]),
-      floatingActionButton: ValueListenableBuilder<bool>(
-        valueListenable: ApiClient.instance.voiceEnabledNotifier,
-        builder: (context, voiceOn, _) => voiceOn
-            ? FloatingActionButton(
-                heroTag: 'voiceSaleFab',
-                tooltip: 'Voice sale',
-                onPressed: _openVoiceSale,
-                child: const Icon(Icons.mic),
-              )
-            : const SizedBox.shrink(),
-      ),
     );
   }
 
