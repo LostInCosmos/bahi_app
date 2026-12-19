@@ -145,11 +145,33 @@ Future<void> hideKeyboard(PatrolIntegrationTester $) async {
 /// lays its own row out; Sell uses a ListTile inside one).
 final _stockChip = RegExp(r'^[\d,]+ (in stock|tablets?|capsules?|units?)$');
 
+/// Brings [target] on screen in the page's main list, whatever the text size
+/// (Patrol's scrollTo picks the wrong Scrollable on some screens at 1.5x).
+Future<void> reveal(PatrolIntegrationTester $, Finder target) async {
+  if (target.hitTestable().evaluate().isNotEmpty) return;
+  // A lazy list has not built a row far away, so drag and look after each drag:
+  // down the page first, then back up.
+  final list = find.byType(Scrollable).first;
+  for (final dy in const [-300.0, 300.0]) {
+    for (var i = 0; i < 40 && target.hitTestable().evaluate().isEmpty; i++) {
+      if (target.evaluate().isNotEmpty) {
+        await $.tester.ensureVisible(target.first);
+        await $.pump(const Duration(milliseconds: 100));
+        continue;
+      }
+      await $.tester.drag(list, Offset(0, dy));
+      await $.pump(const Duration(milliseconds: 100));
+    }
+  }
+  await $.pump(const Duration(milliseconds: 200));
+}
+
 /// The stock number shown for [product] on the Inventory list, once its row
 /// is on screen: packs, or tablets when it is sold loose.
 Future<int> stockShown(PatrolIntegrationTester $, String product) async {
   // The row may sit below the fold (the list header grew a button, DAS-231).
-  await $(Card).containing(product).scrollTo();
+  // Already on screen at normal text; scrollTo throws when nothing needs scrolling at large text.
+  await reveal($, find.text(product));
   final chip = $(Card).containing(product).$(find.textContaining(_stockChip));
   await chip.waitUntilVisible(timeout: const Duration(seconds: 30));
   final text = chip.text!;
@@ -160,6 +182,7 @@ Future<int> stockShown(PatrolIntegrationTester $, String product) async {
 /// refetched when the tab is opened, so the new number can lag by a request.
 /// [unit] is the chip's word after the number ("in stock", "tablets").
 Future<void> waitForStock(PatrolIntegrationTester $, String product, int stock, {String unit = 'in stock'}) async {
+  await reveal($, find.text(product));
   await $(Card).containing(product).$('$stock $unit').waitUntilVisible(timeout: const Duration(seconds: 30));
 }
 

@@ -83,6 +83,7 @@ void main() {
 
     // Reopened from the shop's list: the corrections, not the read.
     await _openForm($);
+    await reveal($, find.widgetWithText(TextField, 'Invoice number'));
     expect(_fieldText($, 'Invoice number'), _edited, reason: 'the corrections must survive the hand-over');
     await steps.shot('reopened');
 

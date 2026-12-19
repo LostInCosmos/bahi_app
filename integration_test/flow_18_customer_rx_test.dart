@@ -26,6 +26,7 @@ void main() {
 
     // --- a sale for E2E ASHA, with a new prescription made inline -------------
     await cartToReview($);
+    await reveal($, find.byKey(const ValueKey('sale-pick-customer')));
     await $(const ValueKey('sale-pick-customer')).tap();
     await $('E2E ASHA').waitUntilVisible();
     await steps.shot('picker');
@@ -71,6 +72,7 @@ void main() {
     expect($('Buyer name (optional)').exists, isFalse,
         reason: 'one Customer card, no name or phone boxes');
     await steps.shot('review-card-empty');
+    await reveal($, find.byKey(const ValueKey('sale-pick-customer')));
     await $(const ValueKey('sale-pick-customer')).tap();
     await $(const ValueKey('customer-new')).tap();
     await $(const ValueKey('customer-name')).enterText('Typed Only');

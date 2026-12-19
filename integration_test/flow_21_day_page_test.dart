@@ -37,6 +37,7 @@ void main() {
     await $(find.byTooltip('Back')).tap();
     await $(const ValueKey('day-sales-total')).waitUntilVisible(timeout: const Duration(seconds: 20));
 
+    await reveal($, find.byKey(const ValueKey('day-tab-purchases')));
     await $(const ValueKey('day-tab-purchases')).tap();
     await steps.shot('day-purchases-tab');
     await $(const ValueKey('day-tab-sales')).tap();
@@ -49,6 +50,7 @@ void main() {
     await $(const ValueKey('day-sales-total')).waitUntilVisible();
 
     // Yesterday: no sales; the arrow to tomorrow is off on today, on after.
+    await reveal($, find.byKey(const ValueKey('day-prev')));
     await $(const ValueKey('day-prev')).tap();
     await $('Yesterday').waitUntilVisible(timeout: const Duration(seconds: 20));
     await $('No sales this day').waitUntilVisible(timeout: const Duration(seconds: 20));
