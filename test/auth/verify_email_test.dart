@@ -185,6 +185,25 @@ void main() {
     }, fake.client);
   });
 
+  testWidgets('email_unavailable (503) on send and on verify shows the could-not-send copy and lets the shop retry', (tester) async {
+    const copy = 'We could not send the email right now. Try again in a little while.';
+    final fake = _Fake()..send = (_) => _json({'detail': {'error': 'email_unavailable'}}, 503);
+    await http.runWithClient(() async {
+      await _open(tester, fake);
+      await _sendCode(tester);
+      expect(find.text(copy), findsOneWidget);
+      expect(find.text('Verify your email'), findsOneWidget);
+      // Back up: the send works, the verify answers 503.
+      fake.send = null;
+      fake.verify = (_) => _json({'detail': {'error': 'email_unavailable'}}, 503);
+      await _sendCode(tester);
+      await _type(tester, '123456');
+      expect(find.text(copy), findsOneWidget);
+      expect(find.byKey(const Key('verify-code-field')), findsOneWidget);
+      await tester.pump(const Duration(seconds: 61));
+    }, fake.client);
+  });
+
   testWidgets('hourly limit on send says when to retry and only offers Close', (tester) async {
     final fake = _Fake()..send = (_) => _json({'detail': {'error': 'too_many', 'retry_after': 3120}}, 429);
     await http.runWithClient(() async {

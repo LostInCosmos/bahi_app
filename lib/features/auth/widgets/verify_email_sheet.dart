@@ -200,6 +200,10 @@ class _VerifyEmailSheetState extends State<VerifyEmailSheet> {
           } else if (e.statusCode == 422 || kind == 'wrong_code') {
             _bad = true;
             _message = left == null ? 'That code is not right.' : 'That code is not right. $left ${left == 1 ? 'try' : 'tries'} left.';
+          } else if (e.statusCode == 503) {
+            // email_unavailable (the server's store is down): same words as a failed send; the code is kept to retry.
+            _message = 'We could not send the email right now. Try again in a little while.';
+            _retryVerify = true;
           } else {
             _message = e.message;
             _retryVerify = true;
