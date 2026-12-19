@@ -20,6 +20,7 @@ void main() {
     await $(find.textContaining('× 2 pcs')).waitUntilVisible();
     await steps.shot('receipt-before');
 
+    await reveal($, find.text('Edit sale'));
     await $('Edit sale').tap();
     await $(find.textContaining('Edit sale 20')).waitUntilVisible();
     await steps.shot('edit-form');
@@ -43,6 +44,7 @@ void main() {
     await steps.shot('receipt-after');
 
     // More than the batch holds: the edit still goes through, stock floors at 0.
+    await reveal($, find.text('Edit sale'));
     await $('Edit sale').tap();
     await $(find.textContaining('× 3 pcs')).tap();
     await field($, 'Units').enterText('99999');

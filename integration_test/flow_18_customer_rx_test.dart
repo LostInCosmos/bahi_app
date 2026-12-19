@@ -130,6 +130,7 @@ void main() {
     await $(const ValueKey('receipt-prescription')).waitUntilVisible();
 
     // Edit sale: it keeps the customer; then remove the customer (unlink).
+    await reveal($, find.text('Edit sale'));
     await $('Edit sale').tap();
     await openDetails($);
     await $(const ValueKey('sale-customer-label')).waitUntilVisible();
@@ -142,6 +143,7 @@ void main() {
     await steps.shot('edit-kept-link');
 
     await $(find.textContaining('with prescription')).tap();
+    await reveal($, find.text('Edit sale'));
     await $('Edit sale').tap();
     await openDetails($);
     await $(const ValueKey('sale-unlink-customer')).tap();
