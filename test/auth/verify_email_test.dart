@@ -25,6 +25,8 @@ final _token = 'h.${base64Url.encode(utf8.encode('{"tenant_id":1}')).replaceAll(
 class _Fake {
   http.Response Function(Map<String, dynamic> body)? verify;
   http.Response Function(Map<String, dynamic> body)? send;
+  http.Response Function()? mail;
+  int mailCalls = 0;
   bool offline = false;
   final sent = <String>[];
   final verified = <String>[];
@@ -35,10 +37,13 @@ class _Fake {
         switch (req.url.path) {
           case '/account/email/code':
             sent.add(body['email'] as String);
-            return send?.call(body) ?? _json({'sent': true, 'expires_in': 600, 'resend_after': 60});
+            return send?.call(body) ?? _json({'sent': true, 'queued': true, 'expires_in': 600, 'resend_after': 60});
           case '/account/email/verify':
             verified.add(body['code'] as String);
             return verify?.call(body) ?? _json({'email': body['email'], 'verified_at': '2026-12-19T10:00:00Z'});
+          case '/account/email/mail':
+            mailCalls++;
+            return mail?.call() ?? _json({'status': 'sent', 'message': null});
           case '/account':
             return _json({'tenant_name': 'Sharma', 'email': 'asha@example.com', 'business_type': 'medical'});
         }
@@ -200,6 +205,89 @@ void main() {
       await _type(tester, '123456');
       expect(find.text(copy), findsOneWidget);
       expect(find.byKey(const Key('verify-code-field')), findsOneWidget);
+      await tester.pump(const Duration(seconds: 61));
+    }, fake.client);
+  });
+
+  testWidgets('a queued code is "being sent" until the resend wait ends, then one check says it went out', (tester) async {
+    final fake = _Fake();
+    await http.runWithClient(() async {
+      await _open(tester, fake);
+      await _sendCode(tester);
+      expect(find.text('We are sending your 6-digit code to asha@example.com.'), findsOneWidget);
+      expect(fake.mailCalls, 0);
+      await tester.pump(const Duration(seconds: 61));
+      expect(fake.mailCalls, 1);
+      expect(find.text('We sent a 6-digit code to asha@example.com.'), findsOneWidget);
+      await tester.pump(const Duration(seconds: 120));
+      expect(fake.mailCalls, 1);
+    }, fake.client);
+  });
+
+  testWidgets('a dropped mail (asked once when the wait ends) shows the try-tomorrow line and only Close', (tester) async {
+    final fake = _Fake()..mail = (() => _json({'status': 'failed', 'message': 'We could not send the email. Try again tomorrow.'}));
+    await http.runWithClient(() async {
+      await _open(tester, fake);
+      await _sendCode(tester);
+      await tester.pump(const Duration(seconds: 61));
+      expect(find.text('We could not send the email. Try again tomorrow.'), findsOneWidget);
+      expect(find.widgetWithText(FilledButton, 'Close'), findsOneWidget);
+      expect(find.text('Resend code'), findsOneWidget);
+      expect(tester.widget<TextButton>(find.byKey(const Key('verify-resend'))).onPressed, isNull);
+      await tester.pump(const Duration(seconds: 120));
+      expect(fake.mailCalls, 1);
+    }, fake.client);
+  });
+
+  testWidgets('a still-queued mail at the end of the wait changes nothing and lets the shop resend', (tester) async {
+    final fake = _Fake()..mail = (() => _json({'status': 'queued', 'message': null}));
+    await http.runWithClient(() async {
+      await _open(tester, fake);
+      await _sendCode(tester);
+      await tester.pump(const Duration(seconds: 61));
+      expect(find.text('We are sending your 6-digit code to asha@example.com.'), findsOneWidget);
+      expect(tester.widget<TextButton>(find.byKey(const Key('verify-resend'))).onPressed, isNotNull);
+    }, fake.client);
+  });
+
+  testWidgets('mail_limit_reached on send shows the server line, Close only, no retry', (tester) async {
+    final fake = _Fake()
+      ..send = (_) => _json({'detail': {'error': 'mail_limit_reached', 'message': 'We could not send the email. Try again tomorrow.'}}, 503);
+    await http.runWithClient(() async {
+      await _open(tester, fake);
+      await _sendCode(tester);
+      expect(find.text('We could not send the email. Try again tomorrow.'), findsOneWidget);
+      expect(find.widgetWithText(FilledButton, 'Close'), findsOneWidget);
+      expect(find.text('Send code'), findsNothing);
+      expect(fake.sent.length, 1);
+    }, fake.client);
+  });
+
+  testWidgets('a 410 at verify asks once whether the mail was dropped; if so, try tomorrow replaces "not valid any more"', (tester) async {
+    final fake = _Fake()
+      ..verify = ((_) => _json({'detail': {'error': 'code_expired'}}, 410))
+      ..mail = (() => _json({'status': 'failed', 'message': 'We could not send the email. Try again tomorrow.'}));
+    await http.runWithClient(() async {
+      await _open(tester, fake);
+      await _sendCode(tester);
+      await _type(tester, '123456');
+      expect(fake.mailCalls, 1);
+      expect(find.text('We could not send the email. Try again tomorrow.'), findsOneWidget);
+      expect(find.textContaining('not valid any more'), findsNothing);
+      expect(find.widgetWithText(FilledButton, 'Close'), findsOneWidget);
+      await tester.pump(const Duration(seconds: 61));
+    }, fake.client);
+  });
+
+  testWidgets('a 410 with a mail that did go out keeps the expired wording and offers a new code', (tester) async {
+    final fake = _Fake()..verify = ((_) => _json({'detail': {'error': 'code_expired'}}, 410));
+    await http.runWithClient(() async {
+      await _open(tester, fake);
+      await _sendCode(tester);
+      await _type(tester, '123456');
+      expect(fake.mailCalls, 1);
+      expect(find.textContaining('not valid any more'), findsOneWidget);
+      expect(find.text('Send a new code'), findsOneWidget);
       await tester.pump(const Duration(seconds: 61));
     }, fake.client);
   });

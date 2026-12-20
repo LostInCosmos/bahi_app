@@ -4,6 +4,7 @@
 //     tries left; the mailed code (read from the fake mailer) is accepted at
 //     the sixth digit with no Verify tap.
 //   * The Home button goes; Account shows the verified email with Change.
+// DAS-235: the send only queues the mail; the sheet says "We are sending" until the server says it went out.
 // No real mail is ever sent: the server's fake mailer writes the code to its log.
 import 'e2e/e2e.dart';
 
@@ -19,6 +20,8 @@ void main() {
     await steps.shot('email-step');
     await $(const ValueKey('verify-primary')).tap();
     await $('Enter the code').waitUntilVisible();
+    // DAS-235: the mail is queued, so the sheet says it is being sent.
+    await $(RegExp(r'We are sending your 6-digit code to ')).waitUntilVisible();
     await steps.shot('code-step');
 
     final code = await mailedCode(E2E.email);

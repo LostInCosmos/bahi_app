@@ -1368,6 +1368,11 @@
       "title": "Expires In",
       "type": "integer"
      },
+     "queued": {
+      "default": true,
+      "title": "Queued",
+      "type": "boolean"
+     },
      "resend_after": {
       "title": "Resend After",
       "type": "integer"
@@ -1383,6 +1388,31 @@
      "resend_after"
     ],
     "title": "EmailCodeSent",
+    "type": "object"
+   },
+   "EmailMailState": {
+    "description": "DAS-235: what became of this shop's latest verification mail.",
+    "properties": {
+     "message": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Message"
+     },
+     "status": {
+      "title": "Status",
+      "type": "string"
+     }
+    },
+    "required": [
+     "status"
+    ],
+    "title": "EmailMailState",
     "type": "object"
    },
    "EmailVerified": {
@@ -4099,7 +4129,7 @@
   },
   "/account/email/code": {
    "post": {
-    "description": "DAS-233: mail a 6-digit code to a contact email (not the sign-in email). Always the same 200, whether or not\nanother shop already verified the address. 422 bad_email, 429 too_many {retry_after}, 503 email_not_configured\nor send_failed.",
+    "description": "DAS-233: mail a 6-digit code to a contact email (not the sign-in email). Always the same 200, whether or not\nanother shop already verified the address. DAS-235: the mail is only queued (`queued: true`); the mail worker\nsends it. 422 bad_email, 429 too_many {retry_after}, 503 email_not_configured | email_unavailable |\nmail_limit_reached {message} (today's mails are all used).",
     "operationId": "send_email_code_account_email_code_post",
     "requestBody": {
      "content": {
@@ -4139,6 +4169,33 @@
      }
     ],
     "summary": "Send Email Code",
+    "tags": [
+     "account"
+    ]
+   }
+  },
+  "/account/email/mail": {
+   "get": {
+    "description": "DAS-235: `{status: none|queued|sent|failed, message}` for this shop's latest verification mail. `failed`\n(a code that went stale, or the day's limit) carries \"We could not send the email. Try again tomorrow.\".",
+    "operationId": "email_mail_state_account_email_mail_get",
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/EmailMailState"
+        }
+       }
+      },
+      "description": "Successful Response"
+     }
+    },
+    "security": [
+     {
+      "HTTPBearer": []
+     }
+    ],
+    "summary": "Email Mail State",
     "tags": [
      "account"
     ]
@@ -5825,6 +5882,186 @@
      }
     ],
     "summary": "Admin Logout",
+    "tags": [
+     "admin"
+    ]
+   }
+  },
+  "/admin/mails": {
+   "get": {
+    "description": "DAS-235: the mail queue, newest first: `{items, total, limit, offset}`. `status` is one state or a comma list\n(queued, sending, sent, failed, dropped, cancelled); `to` is part of the address; `since`/`until` are IST dates.",
+    "operationId": "list_mails_admin_mails_get",
+    "parameters": [
+     {
+      "in": "query",
+      "name": "status",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Status"
+      }
+     },
+     {
+      "in": "query",
+      "name": "kind",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Kind"
+      }
+     },
+     {
+      "in": "query",
+      "name": "tenant_id",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "integer"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Tenant Id"
+      }
+     },
+     {
+      "in": "query",
+      "name": "to",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "To"
+      }
+     },
+     {
+      "in": "query",
+      "name": "since",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "format": "date",
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Since"
+      }
+     },
+     {
+      "in": "query",
+      "name": "until",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "format": "date",
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Until"
+      }
+     },
+     {
+      "in": "query",
+      "name": "limit",
+      "required": false,
+      "schema": {
+       "default": 50,
+       "title": "Limit",
+       "type": "integer"
+      }
+     },
+     {
+      "in": "query",
+      "name": "offset",
+      "required": false,
+      "schema": {
+       "default": 0,
+       "title": "Offset",
+       "type": "integer"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "security": [
+     {
+      "HTTPBearer": []
+     }
+    ],
+    "summary": "List Mails",
+    "tags": [
+     "admin"
+    ]
+   }
+  },
+  "/admin/mails/summary": {
+   "get": {
+    "description": "DAS-235: the 09:00 to 09:00 IST day's count against the limit, the queue, and whether the sender is paused.",
+    "operationId": "mails_summary_admin_mails_summary_get",
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      },
+      "description": "Successful Response"
+     }
+    },
+    "security": [
+     {
+      "HTTPBearer": []
+     }
+    ],
+    "summary": "Mails Summary",
     "tags": [
      "admin"
     ]

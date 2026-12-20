@@ -2,7 +2,7 @@
 """Test-only mailbox for the e2e flows (DAS-233).
 
 The backend's e2e server never sends mail: with ALLOW_FAKE_MAILER it writes
-`fake_mail` lines (fields to=, kind=code|taken, code=<6 digits|none>, with colour codes between) to its api.log.
+`fake_mail` lines (fields to=, kind=code|verification_code|taken, code=<6 digits|none>, with colour codes between) to its api.log.
 The app under test runs on the emulator and cannot read that file, so run.sh
 serves the newest code for an address here: GET /code?email=<address> answers
 the 6 digits (or 404). Bound to localhost; the emulator reaches it as 10.0.2.2.
@@ -28,7 +28,7 @@ class H(BaseHTTPRequestHandler):
                 if "fake_mail" not in line:
                     continue
                 f = dict(FIELD.findall(line))  # field order and colours vary
-                if f.get("kind") == "code" and f.get("to", "").lower() == want and re.fullmatch(r"\d{6}", f.get("code", "")):
+                if f.get("kind") in ("code", "verification_code") and f.get("to", "").lower() == want and re.fullmatch(r"\d{6}", f.get("code", "")):
                     code = f["code"]
         except OSError:
             pass

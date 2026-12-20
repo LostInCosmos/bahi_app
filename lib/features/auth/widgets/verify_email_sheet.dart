@@ -61,6 +61,10 @@ class _VerifyEmailSheetState extends State<VerifyEmailSheet> {
   /// A send limit: nothing more to try now, only Close.
   bool _limited = false;
   int _resendLeft = 0;
+
+  /// The code mail is saved and waiting for the sender (DAS-235); true until
+  /// the server says it went out.
+  bool _queued = false;
   Timer? _tick;
   Timer? _closer;
   String _sentTo = '';
@@ -98,7 +102,53 @@ class _VerifyEmailSheetState extends State<VerifyEmailSheet> {
     _tick = Timer.periodic(const Duration(seconds: 1), (t) {
       if (!mounted) return t.cancel();
       setState(() => _resendLeft = _resendLeft > 0 ? _resendLeft - 1 : 0);
-      if (_resendLeft == 0) t.cancel();
+      if (_resendLeft == 0) {
+        t.cancel();
+        _checkMail();
+      }
+    });
+  }
+
+  /// Once, when the resend wait ends: did the queued mail go out? A mail that
+  /// was dropped (stale, or the daily limit) is told as it is, with no retry.
+  Future<void> _checkMail() async {
+    if (_step != _Step.code || !_queued) return;
+    final sends = _sends;
+    final MailStatus m;
+    try {
+      m = await ApiClient.instance.emailMailStatus();
+    } catch (_) {
+      return;
+    }
+    if (!mounted || sends != _sends || _step != _Step.code) return;
+    if (m.sent) setState(() => _queued = false);
+    if (m.failed) _mailFailed(m.message);
+  }
+
+  /// After a 410: once, ask whether the mail was dropped (stale, or the daily
+  /// limit); if so the shop hears that instead of "not valid any more".
+  Future<void> _checkMailAfterExpiry() async {
+    final sends = _sends;
+    final MailStatus m;
+    try {
+      m = await ApiClient.instance.emailMailStatus();
+    } catch (_) {
+      return;
+    }
+    if (!mounted || sends != _sends || _step != _Step.code) return;
+    if (m.failed) _mailFailed(m.message);
+  }
+
+  void _mailFailed(String? message) {
+    _tick?.cancel();
+    setState(() {
+      _resendLeft = 0;
+      _queued = false;
+      _limited = true;
+      _bad = false;
+      _needsNewCode = false;
+      _retryVerify = false;
+      _message = message ?? kMailFailedMessage;
     });
   }
 
@@ -118,6 +168,7 @@ class _VerifyEmailSheetState extends State<VerifyEmailSheet> {
         _step = _Step.code;
         _sentTo = email;
         _sends++;
+        _queued = sent.queued;
         _needsNewCode = false;
         _retryVerify = false;
         _refused = false;
@@ -139,6 +190,9 @@ class _VerifyEmailSheetState extends State<VerifyEmailSheet> {
             _limited = true;
           } else if (e.statusCode == 422 || kind == 'bad_email') {
             _message = 'Enter a full email, like name@shop.com.';
+          } else if (kind == 'mail_limit_reached') {
+            _message = e.message.isEmpty ? kMailFailedMessage : e.message;
+            _limited = true;
           } else if (e.statusCode == 503) {
             _message = 'We could not send the email right now. Try again in a little while.';
           } else {
@@ -175,6 +229,7 @@ class _VerifyEmailSheetState extends State<VerifyEmailSheet> {
       }
     } catch (e) {
       if (!mounted) return;
+      var expired = false;
       setState(() {
         _busy = false;
         if (e is ApiException) {
@@ -186,6 +241,7 @@ class _VerifyEmailSheetState extends State<VerifyEmailSheet> {
             _message = _refusal;
           } else if (e.statusCode == 410 || kind == 'code_expired') {
             _bad = true;
+            expired = true;
             if (_sends >= 2) {
               _refused = true;
               _message = _refusal;
@@ -213,6 +269,7 @@ class _VerifyEmailSheetState extends State<VerifyEmailSheet> {
           _retryVerify = true;
         }
       });
+      if (expired) await _checkMailAfterExpiry();
     }
   }
 
@@ -335,7 +392,7 @@ class _VerifyEmailSheetState extends State<VerifyEmailSheet> {
   List<Widget> _codeStep(ColorScheme cs) {
     final digits = _code.text;
     return [
-      Text('We sent a 6-digit code to $_sentTo.'),
+      Text(_queued ? 'We are sending your 6-digit code to $_sentTo.' : 'We sent a 6-digit code to $_sentTo.'),
       Align(
         alignment: Alignment.centerLeft,
         child: TextButton(key: const Key('verify-change-email'), onPressed: _changeEmail, child: const Text('Change email')),
