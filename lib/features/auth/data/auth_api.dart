@@ -3,6 +3,7 @@ import '../../../core/config/business_types.dart';
 import '../../../core/config/legal_documents.dart';
 import '../models/account.dart';
 import 'account_email_api.dart';
+import 'service_status.dart';
 
 extension AuthApi on ApiClient {
   /// Creates the shop. The signup form's tick is the acceptance of
@@ -56,6 +57,7 @@ extension AuthApi on ApiClient {
     if (account != null) {
       await saveBusinessType(account.businessType);
       await _applyVoiceSwitch(account);
+      ServiceStatus.instance.setFrom(account);
       return account;
     }
     return getAccount();
@@ -93,6 +95,7 @@ extension AuthApi on ApiClient {
     await saveBusinessType(account.businessType);
     await _applyVoiceSwitch(account);
     ContactEmailStatus.instance.setFrom(account);
+    ServiceStatus.instance.setFrom(account);
     return account;
   }
 

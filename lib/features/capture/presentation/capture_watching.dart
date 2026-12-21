@@ -424,8 +424,8 @@ mixin _Watching on State<CaptureScreen> {
               job.extraSourceImages ?? item.sourceImages.skip(1).toList(),
         );
       } else {
-        setState(
-            () => item.markFailed(job.errorMessage ?? 'extraction failed'));
+        setState(() => item.markFailed(job.errorMessage ?? 'extraction failed',
+            awaitingRenewal: job.errorKind == 'subscription_expired'));
         return;
       }
       setState(() {

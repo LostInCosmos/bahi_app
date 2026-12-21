@@ -5,6 +5,7 @@ import 'package:flutter/services.dart';
 
 import '../../../core/api/api_client.dart';
 import '../data/account_email_api.dart';
+import '../data/service_status.dart';
 
 /// The one sheet that verifies the shop's email with a 6-digit code (DAS-233).
 /// Opened from Home's Verify email button, from Account (verify or change) and
@@ -491,7 +492,7 @@ class VerifyEmailButton extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return ListenableBuilder(
-      listenable: ContactEmailStatus.instance,
+      listenable: Listenable.merge([ContactEmailStatus.instance, ServiceStatus.instance]),
       builder: (context, _) {
         final status = ContactEmailStatus.instance;
         if (status.verified != false) return const SizedBox.shrink();
@@ -504,10 +505,12 @@ class VerifyEmailButton extends StatelessWidget {
               icon: const Icon(Icons.mail_outline),
               label: const Text('Verify email'),
             ),
-            Padding(
-              padding: const EdgeInsets.only(top: 4, left: 4),
-              child: Text('Optional. Takes a minute.', style: TextStyle(fontSize: 12, color: Theme.of(context).colorScheme.onSurfaceVariant)),
-            ),
+            // Compact under a service banner (DAS-236): one line less, so Start billing stays in view.
+            if (ServiceStatus.instance.bannerKind == null)
+              Padding(
+                padding: const EdgeInsets.only(top: 4, left: 4),
+                child: Text('Optional. Takes a minute.', style: TextStyle(fontSize: 12, color: Theme.of(context).colorScheme.onSurfaceVariant)),
+              ),
           ]),
         );
       },

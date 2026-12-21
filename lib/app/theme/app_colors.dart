@@ -38,4 +38,6 @@ class AppColors {
   static const statusNeedsReview = Color(0xFFB45309); // amber-700
   static const statusFailed = Color(0xFFDC2626); // red-600
   static const statusReady = Color(0xFF64748B); // slate-500
+  /// A bill kept while the shop's service is locked (DAS-236): calm slate-blue, never red.
+  static const statusHeld = Color(0xFF3F5A82);
 }

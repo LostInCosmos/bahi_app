@@ -10,7 +10,9 @@ import '../widgets/referral_card.dart';
 import '../widgets/stock_page_card.dart';
 import '../data/account_email_api.dart';
 import '../data/auth_api.dart';
+import '../data/service_status.dart';
 import '../models/account.dart';
+import '../widgets/service_banner.dart';
 import '../widgets/verify_email_sheet.dart';
 import 'legal_screen.dart';
 import 'sign_out.dart';
@@ -149,6 +151,7 @@ class _AccountScreenState extends State<AccountScreen> {
                       padding: const EdgeInsets.only(bottom: Spacing.l),
                       child: Text('Signed in as ${_account!.email}', style: Theme.of(context).textTheme.bodyMedium),
                     ),
+                  const _ServiceCard(),
                   const _VerifiedEmailCard(),
                   const SizedBox(height: Spacing.l),
                   if (_account?.referralCode != null) ...[
@@ -401,4 +404,47 @@ class _VerifiedEmailCard extends StatelessWidget {
   }
 
   static const _months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+}
+
+/// The shop's service (DAS-236), only while it is ending or locked: when it
+/// ends, or that it has, and who to write to. A shop with no end date sees
+/// nothing here.
+class _ServiceCard extends StatelessWidget {
+  const _ServiceCard();
+
+  @override
+  Widget build(BuildContext context) {
+    return ListenableBuilder(
+      listenable: ServiceStatus.instance,
+      builder: (context, _) {
+        final info = ServiceStatus.instance.info;
+        if (info.state == 'active') return const SizedBox.shrink();
+        final cs = Theme.of(context).colorScheme;
+        final locked = info.locked;
+        final day = ServiceBanner.endDay(info.endsAt);
+        final line = locked
+            ? 'Expired. Contact ${info.contact} to renew. Selling, stock and export still work.'
+            : '${day == null ? 'Ending soon.' : 'Ends on $day.'} Contact ${info.contact} to renew.';
+        return Padding(
+          padding: const EdgeInsets.only(bottom: Spacing.l),
+          child: Card(
+            key: const Key('service-card'),
+            margin: EdgeInsets.zero,
+            child: Padding(
+              padding: const EdgeInsets.all(Spacing.m),
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Text('Service', style: Theme.of(context).textTheme.titleMedium),
+                const SizedBox(height: 6),
+                Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  Padding(padding: const EdgeInsets.only(top: 2, right: 8), child: Icon(locked ? Icons.lock_outline : Icons.schedule, size: 18, color: cs.onSurfaceVariant)),
+                  Expanded(child: Text(line)),
+                ]),
+                Align(alignment: Alignment.centerLeft, child: EmailSalesButton(contact: info.contact)),
+              ]),
+            ),
+          ),
+        );
+      },
+    );
+  }
 }

@@ -9,6 +9,8 @@ import '../core/utils/play_store.dart';
 import '../core/utils/snack.dart';
 import '../core/utils/share_file.dart';
 import '../features/auth/data/auth_api.dart';
+import '../features/auth/data/service_status.dart';
+import '../features/auth/widgets/service_banner.dart';
 import '../features/auth/models/account.dart';
 import '../core/navigation/app_routes.dart';
 import '../features/auth/presentation/legal_acceptance_screen.dart';
@@ -36,12 +38,16 @@ class _GstBillAppState extends State<GstBillApp> {
     AppForeground.start();
     ApiClient.instance.onSessionEnded = _onSessionEnded;
     ApiClient.instance.onVersionGate = _onVersionGate;
+    ApiClient.instance.onServiceLocked = _onServiceLocked;
+    AppForeground.visible.addListener(_onForeground);
   }
 
   @override
   void dispose() {
     if (ApiClient.instance.onSessionEnded == _onSessionEnded) ApiClient.instance.onSessionEnded = null;
     if (ApiClient.instance.onVersionGate == _onVersionGate) ApiClient.instance.onVersionGate = null;
+    if (ApiClient.instance.onServiceLocked == _onServiceLocked) ApiClient.instance.onServiceLocked = null;
+    AppForeground.visible.removeListener(_onForeground);
     super.dispose();
   }
 
@@ -58,6 +64,21 @@ class _GstBillAppState extends State<GstBillApp> {
     _messenger.currentState
       ?..hideCurrentSnackBar()
       ..showSnackBar(const SnackBar(content: Text('You were signed out. Please log in again.')));
+  }
+
+  /// A paid call was refused because the shop's service is locked (DAS-236):
+  /// the banner turns on at once and a calm sheet says why. Never a sign-out.
+  void _onServiceLocked(String message) {
+    ServiceStatus.instance.lockedByRefusal();
+    final context = _navigator.currentContext;
+    if (context != null) unawaited(showServiceLockedSheet(context, message));
+  }
+
+  /// Back on screen: read the account again, so the banner follows what admin
+  /// did while the app was away (DAS-236). Once per return, never on a timer.
+  void _onForeground() {
+    if (!AppForeground.visible.value || !ApiClient.instance.isLoggedIn) return;
+    unawaited(ApiClient.instance.getAccount().then<void>((_) {}).catchError((_) {}));
   }
 
   /// This build has fallen behind what the server wants (DAS-74). `nudge` is

@@ -7,6 +7,7 @@ import '../../../app/theme/app_theme.dart';
 import '../../../core/api/api_client.dart';
 import '../../../core/navigation/tab_screen.dart';
 import '../../../core/utils/format.dart';
+import '../../auth/widgets/service_banner.dart';
 import '../../auth/widgets/verify_email_sheet.dart';
 import '../../../core/widgets/inline_message.dart';
 import '../../auth/data/auth_api.dart';
@@ -146,6 +147,7 @@ class DashboardScreenState extends State<DashboardScreen> with TabScreen {
   Widget build(BuildContext context) {
     final data = _data;
     final sections = <Widget>[
+      const ServiceBanner(),
       const VerifyEmailButton(),
       _Header(
         date: _longDate(data?.today ?? DateTime.now()),

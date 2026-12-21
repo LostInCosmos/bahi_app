@@ -18,6 +18,7 @@ import '../../invoice/data/invoice_api.dart';
 import '../data/capture_api.dart';
 import '../../folders/data/folder_controller.dart';
 import '../../folders/models/folder.dart';
+import '../../auth/widgets/service_banner.dart';
 import '../../folders/widgets/folder_widgets.dart';
 import '../../invoice/models/invoice.dart';
 import '../../invoice/models/job_status.dart';
@@ -276,7 +277,9 @@ class CaptureScreenState extends State<CaptureScreen> with TabScreen, _Selection
         restored.where((i) => i.isFinishedOnServer && i.folderId == null && !i.correctionUnsent).toList();
     restored.removeWhere(finished.contains);
     for (final item in finished) {
-      if (item.status != BatchItemStatus.saved) {
+      // A photo kept for renewal has no read to wait on (DAS-236): the list's
+      // own refresh shows it moving on once admin unlocks.
+      if (item.status != BatchItemStatus.saved && !item.awaitingRenewal) {
         _watchedRows.add((item.lastJobId ?? item.jobId)!);
       }
     }
@@ -466,7 +469,9 @@ class CaptureScreenState extends State<CaptureScreen> with TabScreen, _Selection
     final gone = [...split.handed, ...again].where(_items.contains).toList();
     if (gone.isEmpty) return;
     for (final item in gone) {
-      if (item.status != BatchItemStatus.saved) {
+      // A photo kept for renewal has no read to wait on (DAS-236): the list's
+      // own refresh shows it moving on once admin unlocks.
+      if (item.status != BatchItemStatus.saved && !item.awaitingRenewal) {
         _watchedRows.add((item.lastJobId ?? item.jobId)!);
       }
     }
@@ -619,6 +624,10 @@ class CaptureScreenState extends State<CaptureScreen> with TabScreen, _Selection
         );
         return;
       case BatchItemStatus.failed:
+        if (item.awaitingRenewal) {
+          context.say('Kept safely. It will be read after renewal.');
+          return;
+        }
         await _offerRetry(item);
         return;
       case BatchItemStatus.pendingConfirm:
@@ -1050,6 +1059,8 @@ class CaptureScreenState extends State<CaptureScreen> with TabScreen, _Selection
     return SafeArea(
       child: Column(
         children: [
+          // Service ending or locked (DAS-236): Home and Capture only.
+          const ServiceBanner(captureNote: true, margin: EdgeInsets.fromLTRB(Spacing.m, Spacing.s, Spacing.m, 0)),
           FolderBar(
               controller: _folders,
               onNewFolder: () => showNewFolderDialog(context, _folders)),
@@ -1251,6 +1262,11 @@ class CaptureScreenState extends State<CaptureScreen> with TabScreen, _Selection
       return;
     }
 
+    // Kept while the service is locked (DAS-236): nothing to retry, just say so.
+    if (upload.awaitingRenewal) {
+      context.say('Kept safely. It will be read after renewal.');
+      return;
+    }
     if (uploadCategory(upload) == 'failed') {
       await _offerRetryForUpload(upload);
       return;

@@ -134,6 +134,16 @@
       ],
       "title": "Referral Code"
      },
+     "service": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/ServiceOut"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
      "tenant_name": {
       "title": "Tenant Name",
       "type": "string"
@@ -2925,6 +2935,64 @@
      "extraction_meta"
     ],
     "title": "SaveInvoiceRequest",
+    "type": "object"
+   },
+   "ServiceOut": {
+    "description": "DAS-236: the shop's service, for the banner and the locked screen. `banner` is true from 7 days before\n`ends_at`; `message` is the sentence to show when state is `ending_soon` or `locked`, else null.",
+    "properties": {
+     "banner": {
+      "default": false,
+      "title": "Banner",
+      "type": "boolean"
+     },
+     "contact": {
+      "title": "Contact",
+      "type": "string"
+     },
+     "days_left": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Days Left"
+     },
+     "ends_at": {
+      "anyOf": [
+       {
+        "format": "date-time",
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Ends At"
+     },
+     "message": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Message"
+     },
+     "state": {
+      "title": "State",
+      "type": "string"
+     }
+    },
+    "required": [
+     "state",
+     "contact"
+    ],
+    "title": "ServiceOut",
     "type": "object"
    },
    "SetPasswordBody": {
@@ -7983,7 +8051,7 @@
   },
   "/admin/tenants": {
    "get": {
-    "description": "`?deleted=all` (default) | `hide` (live shops only) | `only` (marked deleted). Each row has `deleted_at`.",
+    "description": "`?deleted=all` (default) | `hide` (live shops only) | `only` (marked deleted). Each row has `deleted_at`.\nDAS-236: `?service=active|ending|locked`; rows add `locked_at`, `service_ends_at`, `service_state`, `held_count`.",
     "operationId": "list_tenants_admin_tenants_get",
     "parameters": [
      {
@@ -7994,6 +8062,22 @@
        "default": "all",
        "title": "Deleted",
        "type": "string"
+      }
+     },
+     {
+      "in": "query",
+      "name": "service",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Service"
       }
      }
     ],
@@ -8256,6 +8340,64 @@
      }
     ],
     "summary": "Restore Tenant",
+    "tags": [
+     "admin"
+    ]
+   }
+  },
+  "/admin/tenants/{tenant_id}/service": {
+   "patch": {
+    "description": "DAS-236: `{locked?: bool, ends_at?: ISO datetime with offset | null}` ->\n`{id, locked_at, service_ends_at, state, held_count, released}`. Locking or an end date in the past stops paid\nmodel work (bill reads, voice, the agent); photos uploaded meanwhile wait as `held`. Unlocking, or moving the end\ndate into the future, sends the waiting photos round in upload order (`released`). 404 unknown shop;\n409 `shop_deleted`; 422 bad body. Safe to repeat.",
+    "operationId": "set_tenant_service_admin_tenants__tenant_id__service_patch",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "tenant_id",
+      "required": true,
+      "schema": {
+       "title": "Tenant Id",
+       "type": "integer"
+      }
+     }
+    ],
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "additionalProperties": true,
+        "title": "Body",
+        "type": "object"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "security": [
+     {
+      "HTTPBearer": []
+     }
+    ],
+    "summary": "Set Tenant Service",
     "tags": [
      "admin"
     ]
