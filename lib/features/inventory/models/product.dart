@@ -86,6 +86,9 @@ class ProductBatchInfo {
   final String? vendorName;
   final String? invoiceNo;
 
+  /// The date printed on that bill, YYYY-MM-DD (DAS-242).
+  final String? invoiceDate;
+
   /// The deal this batch was actually bought on (DAS-82, widened) — `rate`
   /// through `freeScheme` come from the originating purchase line, same
   /// field names `GET /invoices/{id}` uses for a line item; `netRate` comes
@@ -118,6 +121,7 @@ class ProductBatchInfo {
     this.sourceInvoiceId,
     this.vendorName,
     this.invoiceNo,
+    this.invoiceDate,
     this.netRate,
     this.rate,
     this.discountPct,
@@ -140,6 +144,7 @@ class ProductBatchInfo {
         sourceInvoiceId: sourceInvoiceId,
         vendorName: vendorName,
         invoiceNo: invoiceNo,
+        invoiceDate: invoiceDate,
         netRate: netRate,
         rate: rate,
         discountPct: discountPct,
@@ -161,6 +166,7 @@ class ProductBatchInfo {
         sourceInvoiceId: json.integer('source_invoice_id'),
         vendorName: json.str('vendor_name'),
         invoiceNo: json.str('invoice_no'),
+        invoiceDate: json.dateOnly('invoice_date'),
         netRate: json.dbl('net_rate'),
         rate: json.dbl('rate'),
         discountPct: json.dbl('discount_pct'),

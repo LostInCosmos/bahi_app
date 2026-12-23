@@ -22,7 +22,8 @@ class _Server {
   Map<String, dynamic>? failWith;
   int? failStatus;
 
-  _Server({this.canEdit = true, this.mrp = 100});
+  String? invoiceDate;
+  _Server({this.canEdit = true, this.mrp = 100, this.invoiceDate});
 
   MockClient get client => MockClient((req) async {
         if (req.url.path == '/inventory/products/1') {
@@ -42,6 +43,7 @@ class _Server {
                 'net_rate': 72.0,
                 'vendor_name': 'Sharma Pharma',
                 'invoice_no': '4471',
+                if (invoiceDate != null) 'invoice_date': invoiceDate,
                 if (canEdit) 'mrp_edited': false,
               },
             ],
@@ -79,6 +81,16 @@ void main() {
     await open(tester, _Server(canEdit: false), () async {
       expect(find.text('MRP: ₹100.00'), findsOneWidget);
       expect(find.text('Edit MRP'), findsNothing);
+    });
+  });
+
+  testWidgets('where the batch came from carries the date on the bill (DAS-242); none, none shown', (tester) async {
+    await open(tester, _Server(invoiceDate: '2026-04-12'), () async {
+      expect(find.text('Bought from Sharma Pharma · Invoice 4471 · 12 Apr 2026'), findsOneWidget);
+    });
+    await tester.pumpWidget(const SizedBox());
+    await open(tester, _Server(), () async {
+      expect(find.text('Bought from Sharma Pharma · Invoice 4471'), findsOneWidget);
     });
   });
 

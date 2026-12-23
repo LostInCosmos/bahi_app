@@ -305,6 +305,8 @@ class _BatchCard extends StatelessWidget {
                         [
                           if (b.vendorName != null) 'Bought from ${b.vendorName}',
                           if (b.invoiceNo != null) 'Invoice ${b.invoiceNo}',
+                          // The date on the bill (DAS-242).
+                          if (DateTime.tryParse(b.invoiceDate ?? '') case final d?) shortDate(d),
                         ].join(' · '),
                         style: Theme.of(context).textTheme.bodySmall?.copyWith(color: colors.onSurfaceVariant),
                       ),
