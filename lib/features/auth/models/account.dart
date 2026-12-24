@@ -48,6 +48,10 @@ class AccountInfo {
   final String? contactEmail;
   final DateTime? contactEmailVerifiedAt;
 
+  /// Whether the shop's service is running, ending soon or locked (DAS-236).
+  /// Null from a server older than the field, which is the same as active.
+  final ServiceInfo? service;
+
   /// Whether the shop has a verified contact email.
   bool get contactEmailVerified => contactEmail != null && contactEmailVerifiedAt != null;
 
@@ -69,6 +73,7 @@ class AccountInfo {
         referral: referral,
         contactEmail: contactEmail,
         contactEmailVerifiedAt: contactEmailVerifiedAt,
+        service: service,
       );
 
   AccountInfo({
@@ -87,6 +92,7 @@ class AccountInfo {
     this.referral,
     this.contactEmail,
     this.contactEmailVerifiedAt,
+    this.service,
   });
 
   factory AccountInfo.fromJson(Map<String, dynamic> json) => AccountInfo(
@@ -106,6 +112,7 @@ class AccountInfo {
         referralCode: json.str('referral_code'),
         contactEmail: json.str('contact_email'),
         contactEmailVerifiedAt: json.utcLenient('contact_email_verified_at'),
+        service: json.objOf('service', ServiceInfo.fromJson),
       );
 
   static String? _posterOf(String? stockUrl) =>
@@ -145,3 +152,33 @@ class LegalStatus {
         requiresAcceptance: json.boolOr('requires_acceptance'),
       );
 }
+
+
+/// The shop's service state (DAS-236): `active`, `ending_soon` or `locked`,
+/// when it ends, and whether to show the banner (from 7 days before the end).
+/// The server writes the sentence ([message]); the phone words its own from
+/// the date, so it reads like the web and in the shop's own date style.
+class ServiceInfo {
+  final String state;
+  final DateTime? endsAt;
+  final int? daysLeft;
+  final bool banner;
+  final String? message;
+  final String contact;
+
+  const ServiceInfo({this.state = 'active', this.endsAt, this.daysLeft, this.banner = false, this.message, this.contact = kSalesEmail});
+
+  bool get locked => state == 'locked';
+
+  factory ServiceInfo.fromJson(Map<String, dynamic> json) => ServiceInfo(
+        state: json.strOr('state', 'active'),
+        endsAt: json.utcLenient('ends_at'),
+        daysLeft: json.integer('days_left'),
+        banner: json.boolOr('banner'),
+        message: json.str('message'),
+        contact: json.strOr('contact', kSalesEmail),
+      );
+}
+
+/// Where a shop writes to renew (DAS-236); the server sends it too.
+const kSalesEmail = 'sales@dastavez.co.in';

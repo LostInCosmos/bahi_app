@@ -174,14 +174,20 @@ class BatchItem {
   /// fetched with its read. Not persisted: such a bill has no card to keep.
   BillDraft? serverDraft;
 
+  /// The server kept this photo because the shop's service is locked
+  /// (DAS-236): calm "Waiting for renewal", no Retry. The shop's list takes
+  /// the bill over, so a card like this goes at the next list answer.
+  bool awaitingRenewal = false;
+
   /// The bill failed: nothing is in flight for it any more. Clears the retry
   /// state too — a bill still carrying [retryAt] is counted under Working
   /// whatever its status says, so a read that failed straight after a server
   /// retry stayed in Working, without its ✕.
-  void markFailed(String message, {bool atSave = false}) {
+  void markFailed(String message, {bool atSave = false, bool awaitingRenewal = false}) {
     status = BatchItemStatus.failed;
     errorMessage = message;
     failedAtSave = atSave;
+    this.awaitingRenewal = awaitingRenewal;
     jobId = null;
     processingSince = null;
     retryAt = null;
@@ -246,7 +252,8 @@ class BatchItem {
       (lastJobId ?? jobId) != null &&
       (status == BatchItemStatus.pendingConfirm ||
           status == BatchItemStatus.needsReview ||
-          status == BatchItemStatus.saved);
+          status == BatchItemStatus.saved ||
+          (status == BatchItemStatus.failed && awaitingRenewal));
 
   /// Whether the card offers its ↻ button.
   ///
@@ -264,6 +271,8 @@ class BatchItem {
     // A flagged bill is with our team (DAS-71); reading it again would replace
     // the result they are checking.
     if (status == BatchItemStatus.needsReview) return false;
+    // Kept for renewal: a second read would only be refused (DAS-236).
+    if (awaitingRenewal) return false;
     return isUploaded || status == BatchItemStatus.failed;
   }
 
@@ -293,6 +302,7 @@ class BatchItem {
         // own JSON does not carry (DAS-150).
         if ((result?.meta.imageRev ?? 0) > 0) 'imageRev': result!.meta.imageRev,
         'errorMessage': errorMessage,
+        if (awaitingRenewal) 'awaitingRenewal': true,
         'savedInvoiceId': savedInvoiceId,
         'folderId': folderId,
         if (draft) 'draft': true,
@@ -352,6 +362,7 @@ class BatchItem {
     // the same value for any item whose first submission was still running.
     item.lastJobId = json.integer('lastJobId') ?? item.jobId;
     item.errorMessage = json.str('errorMessage');
+    item.awaitingRenewal = json.boolOr('awaitingRenewal');
     item.savedInvoiceId = json.integer('savedInvoiceId');
     item.folderId = json.integer('folderId');
     item.draft = json.boolOr('draft');

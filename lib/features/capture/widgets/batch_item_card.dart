@@ -76,7 +76,7 @@ class BatchItemCard extends StatelessWidget {
             BillThumbnail(
               sourceImage: item.isUploaded ? item.sourceImages.first : null,
               imageRev: item.result?.meta.imageRev ?? 0,
-              failed: item.status == BatchItemStatus.failed,
+              failed: item.status == BatchItemStatus.failed && !item.awaitingRenewal,
               localPhoto: item.status == BatchItemStatus.needsCrop && item.pages.isNotEmpty
                   ? item.pages.first.loadBytes
                   : null,
@@ -225,6 +225,10 @@ class BatchItemCard extends StatelessWidget {
         return const _Badge(
             color: AppColors.statusReady, icon: Icons.hourglass_empty_rounded);
       case BatchItemStatus.failed:
+        // Kept for renewal (DAS-236): a clock in calm slate-blue, never red.
+        if (item.awaitingRenewal) {
+          return const _Badge(color: AppColors.statusHeld, icon: Icons.schedule);
+        }
         return _Badge(
             color: Theme.of(context).colorScheme.error,
             icon: Icons.close_rounded);

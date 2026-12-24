@@ -269,6 +269,11 @@ class ApiClient {
   /// and one flaky response must not flicker the UI. Set by the app.
   void Function(VersionGateLevel level)? onVersionGate;
 
+  /// A paid call was refused with 402 `service_locked` (DAS-236), with the
+  /// server's sentence. Not a sign-out and not "voice is off": the app shows a
+  /// calm sheet and marks the shop locked. Set in `app/app.dart`.
+  void Function(String message)? onServiceLocked;
+
   /// Read independently of the 401 check below: an outdated build is told
   /// to update even hitting /auth/login unauthenticated. Checked after the
   /// 401 so that if both fire on the same response, the version gate's own
@@ -442,6 +447,7 @@ class ApiClient {
     if (res.statusCode == 401 && sent != null) await _sessionRefused(sent);
     _applyVersionGate(res);
     if (sent != null && token == sent) _applyVoiceSwitch(res);
+    if (res.statusCode == 402 && _errorCodeOf(res) == 'service_locked') _serviceLocked(res);
     // A 304 to a conditional GET is "what you hold is current", not a failure.
     if (!(notModifiedOk && res.statusCode == 304)) _checkOk(res);
     return res;
@@ -479,6 +485,16 @@ class ApiClient {
       return false;
     }
     return !(res.statusCode == 409 && _errorCodeOf(res) == 'in_progress');
+  }
+
+  void _serviceLocked(http.Response res) {
+    var message = 'Subscription expired. Please renew by contacting sales at sales@dastavez.co.in.';
+    try {
+      final d = jsonDecode(res.body);
+      final inner = d is Map ? d['detail'] : null;
+      if (inner is Map && inner['message'] is String) message = inner['message'] as String;
+    } catch (_) {}
+    onServiceLocked?.call(message);
   }
 
   /// The server's machine-readable error in [res], top-level or under

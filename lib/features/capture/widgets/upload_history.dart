@@ -778,7 +778,7 @@ class _UploadCard extends StatelessWidget {
             BillThumbnail(
               sourceImage: upload.sourceImage.isEmpty ? null : upload.sourceImage,
               imageRev: upload.imageRev,
-              failed: category == 'failed',
+              failed: category == 'failed' && !upload.awaitingRenewal,
             ),
             Positioned(
               left: 0,
@@ -824,7 +824,7 @@ class _UploadCard extends StatelessWidget {
             ),
             // The badge on the right and the ✕ on the left, as on this phone's
             // own cards, so a bill looks the same whichever it is.
-            Positioned(top: Spacing.xs, right: Spacing.xs, child: _badge(context, category)),
+            Positioned(top: Spacing.xs, right: Spacing.xs, child: upload.awaitingRenewal ? const HeldPill() : _badge(context, category)),
             // Not on a bill still being read — only on processed ones, failed
             // included: a worker is holding that bill.
             if (onDelete != null && !choosing && category != 'working')
@@ -843,7 +843,7 @@ class _UploadCard extends StatelessWidget {
             // Read it again — for a bill that failed. A flagged bill is with our
             // team, and a second read would replace the result they are
             // checking. Above the date, where this phone's own cards wear theirs.
-            if (onRetry != null && !choosing && category == 'failed')
+            if (onRetry != null && !choosing && category == 'failed' && !upload.awaitingRenewal)
               Positioned(
                 bottom: 26,
                 right: Spacing.xs,
@@ -895,6 +895,32 @@ class _Pill extends StatelessWidget {
       child: Text(
         text,
         style: const TextStyle(color: Colors.white, fontSize: 10, fontWeight: FontWeight.w700),
+      ),
+    );
+  }
+}
+
+/// "Waiting for renewal" on a photo kept while the service is locked
+/// (DAS-236): two short lines in calm slate-blue, so it fits a card three to a
+/// row without running under the ✕.
+class HeldPill extends StatelessWidget {
+  const HeldPill({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      key: const Key('held-pill'),
+      constraints: const BoxConstraints(maxWidth: 68),
+      padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 3),
+      decoration: BoxDecoration(color: AppColors.statusHeld, borderRadius: BorderRadius.circular(10)),
+      child: const Text(
+        'Waiting for renewal',
+        maxLines: 3,
+        textAlign: TextAlign.center,
+        // A small badge on a card three to a row: its size does not follow the
+        // system text size (the words are also in the banner and the sheet).
+        textScaler: TextScaler.noScaling,
+        style: TextStyle(color: Colors.white, fontSize: 9.5, fontWeight: FontWeight.w700, height: 1.15),
       ),
     );
   }

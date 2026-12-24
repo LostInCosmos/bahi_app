@@ -56,6 +56,15 @@ class UploadSummary {
   /// server older than the field.
   final bool hasDraft;
 
+  /// Why the read failed (`error_kind` on a list row, `error.kind` on a job), when it did. `subscription_expired`
+  /// is a photo kept while the shop's service is locked (DAS-236): not a
+  /// failure, so it is drawn calm, with no Retry. Null on older servers.
+  final String? errorKind;
+
+  /// A photo kept for renewal: failed on the server's side only because the
+  /// shop is locked.
+  bool get awaitingRenewal => status == 'failed' && errorKind == 'subscription_expired';
+
   const UploadSummary({
     required this.jobId,
     required this.status,
@@ -70,6 +79,7 @@ class UploadSummary {
     this.reviewState,
     this.imageRev = 0,
     this.hasDraft = false,
+    this.errorKind,
   });
 
   factory UploadSummary.fromJson(Map<String, dynamic> json) => UploadSummary(
@@ -88,7 +98,14 @@ class UploadSummary {
         reviewState: json.str('review_state'),
         imageRev: json.intOr('image_rev'),
         hasDraft: json.boolOr('has_draft'),
+        errorKind: _errorKindOf(json),
       );
+
+  /// The list row carries the kind flat (`error_kind`, DAS-236); a job's own
+  /// answer nests it (`error.kind`). Both are read, so a held photo is never
+  /// drawn as a red failure with a Retry. Kept out of [UploadSummary.fromJson]
+  /// so the schema-drift test, which only knows the list's flat field, stays honest.
+  static String? _errorKindOf(Map<String, dynamic> json) => json.str('error_kind') ?? json.obj('error')?.str('kind');
 
   bool get isSaved => invoiceId != null;
 
@@ -113,6 +130,7 @@ class UploadSummary {
         reviewState: reviewState,
         imageRev: imageRev,
         hasDraft: hasDraft,
+        errorKind: errorKind,
       );
 }
 
