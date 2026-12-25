@@ -396,6 +396,7 @@ class _SaleReviewScreenState extends State<SaleReviewScreen> {
       _doctorError = null;
       _dateError = null;
     });
+    var saved = false;
     try {
       final editing = _editing;
       if (editing != null) {
@@ -438,6 +439,7 @@ class _SaleReviewScreenState extends State<SaleReviewScreen> {
         discount: _saleDiscount,
         idempotency: _saleKey,
       );
+      saved = true;
       if (!mounted) return;
       if (bill != null && widget.onSaved != null) {
         final over = result['oversold'];
@@ -503,8 +505,12 @@ class _SaleReviewScreenState extends State<SaleReviewScreen> {
       }
     } finally {
       if (bill != null && store != null) {
-        store.settle(bill);
-        widget.onSaving?.call(false);
+        if (mounted) {
+          store.settle(bill);
+          widget.onSaving?.call(false);
+        } else {
+          unawaited(store.finishOnDevice(bill, saved: saved));
+        }
       }
       if (mounted) setState(() => _saving = false);
     }

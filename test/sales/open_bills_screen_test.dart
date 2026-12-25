@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 
 import 'package:flutter/material.dart';
@@ -31,6 +32,10 @@ class _Shop {
   final sent = <Map<String, dynamic>>[];
   final keys = <String?>[];
   int nextSale = 1;
+
+  /// Holds the answer to a save until completed.
+  Completer<void>? hold;
+  int status = 200;
   http.Client get client => MockClient((req) async {
         final path = req.url.path;
         if (path == '/inventory/products') {
@@ -42,6 +47,9 @@ class _Shop {
         if (path == '/sales' && req.method == 'POST') {
           sent.add(jsonDecode(req.body) as Map<String, dynamic>);
           keys.add(req.headers['Idempotency-Key']);
+          await hold?.future;
+          if (status == 502) return http.Response('<html>bad gateway</html>', 502);
+          if (status != 200) return _json({'detail': 'no'}, status);
           return _json({'sale_id': nextSale++, 'oversold': []});
         }
         return http.Response('no', 404);
@@ -139,6 +147,109 @@ void main() {
       expect(shop.sent.length, 2);
       expect(shop.keys[0], isNot(shop.keys[1]));
     }, () => shop.client);
+  });
+
+  // DAS-246: on the web the bill showing when the answer came was removed, not
+  // the one that was saved.
+  for (final (name, status, other) in [
+    ('to another open bill', 200, 'Bill 1'),
+    ('to a new bill, filled meanwhile', 200, 'new'),
+    ('to another open bill, and the save fails', 500, 'Bill 1'),
+  ]) {
+    testWidgets('switching tabs while a bill saves, $name', (tester) async {
+      final shop = _Shop()
+        ..hold = Completer<void>()
+        ..status = status;
+      await http.runWithClient(() async {
+        await open(tester);
+        await addItem(tester);
+        await tap(tester, find.byKey(const ValueKey('new-bill')));
+        await addItem(tester);
+        await tester.tap(find.text('Complete sale'));
+        await tester.pump();
+        expect(find.text('Saving…'), findsOneWidget);
+        if (other == 'new') {
+          await tester.tap(find.byKey(const ValueKey('new-bill')));
+          await tester.pump(const Duration(seconds: 1));
+          await tester.tap(find.byKey(const ValueKey('bill-add-item')));
+          await tester.pump(const Duration(seconds: 1));
+          await tester.pump(const Duration(seconds: 1));
+          await tester.tap(find.descendant(
+              of: find.widgetWithText(Card, 'Paracetamol 500mg'), matching: find.byIcon(Icons.add_circle_outline)));
+          await tester.pump(const Duration(seconds: 1));
+          await tester.pump(const Duration(seconds: 1));
+          await tester.tap(find.widgetWithText(FilledButton, 'Add'));
+          await tester.pump(const Duration(seconds: 1));
+        } else {
+          await tester.tap(find.text(other));
+          await tester.pump(const Duration(seconds: 1));
+        }
+        shop.hold!.complete();
+        await tester.pumpAndSettle();
+      }, () => shop.client);
+
+      expect(shop.sent, hasLength(1));
+      final left = await OpenBills.load(1, prefs: await SharedPreferences.getInstance());
+      expect([for (final b in left.bills) b.lines.length], other == 'new' || status != 200 ? [1, 1] : [1],
+          reason: 'only the saved bill leaves, kept lines and all');
+      expect([for (final b in left.bills) b.label], status != 200 ? ['Bill 1', 'Bill 2'] : isNot(contains('Bill 2')));
+    });
+  }
+
+  group('signing out while a bill saves', () {
+    /// Two bills for Meena, the second one saving, signed out before [status]
+    /// comes back; then what the phone keeps.
+    Future<OpenBills> run(WidgetTester tester, _Shop shop) async {
+      final signedIn = ApiClient.instance.token;
+      await http.runWithClient(() async {
+        final store = await OpenBills.load(1, prefs: await SharedPreferences.getInstance());
+        for (var i = 0; i < 2; i++) {
+          if (i > 0) store.add();
+          store.current.lines
+              .add(cartEntryFromJson({'batch': 10, 'name': 'Paracetamol 500mg', 'qty': 1, 'rate': 100, 'gst': 12}));
+          store.current.details['label'] = 'Meena';
+          store.edited();
+        }
+        await open(tester);
+        await tester.tap(find.text('Complete sale'));
+        await tester.pump();
+        expect(shop.sent, hasLength(1));
+        await OpenBills.clearCustomersOnDevice(1); // as signOut does
+        await tester.pumpWidget(const SizedBox());
+        ApiClient.instance.token = null;
+        shop.hold!.complete();
+        await tester.pump(const Duration(seconds: 1));
+      }, () => shop.client);
+      ApiClient.instance.token = signedIn;
+      return OpenBills.load(1, prefs: await SharedPreferences.getInstance());
+    }
+
+    testWidgets('saved: it cannot be billed again, and no customer comes back', (tester) async {
+      final kept = await run(tester, _Shop()..hold = Completer<void>());
+      expect([for (final b in kept.bills) b.number], [1]);
+      expect(kept.bills.single.details['label'], isNull);
+    });
+
+    testWidgets('refused: it is kept, free to be sent again', (tester) async {
+      final kept = await run(
+          tester,
+          _Shop()
+            ..hold = Completer<void>()
+            ..status = 422);
+      expect([for (final b in kept.bills) b.number], [1, 2]);
+      expect(kept.bills.last.sentAt, isNull);
+      expect(kept.bills.last.key.fingerprint, isNull);
+      expect([for (final b in kept.bills) b.details['label']], [null, null]);
+    });
+
+    testWidgets('no server answer: it keeps its key, so sending again cannot bill twice', (tester) async {
+      final shop = _Shop()
+        ..hold = Completer<void>()
+        ..status = 502;
+      final kept = await run(tester, shop);
+      expect(kept.bills.last.key.value, shop.keys.single);
+      expect(kept.bills.last.sentAt, isNotNull);
+    });
   });
 
   testWidgets('a bill whose send got no answer says so: safe inside a day, check Sales after', (tester) async {

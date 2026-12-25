@@ -307,6 +307,33 @@ class OpenBills extends ChangeNotifier {
     _changed(touch: false);
   }
 
+  /// The answer to [b]'s save came after its screen was gone (signed out while
+  /// it saved). Only storage is changed, and only this bill: a [saved] one
+  /// goes, so it cannot be billed again; another keeps its key as it now is.
+  /// Not [_changed]: that would write every bill back with the customers Sign
+  /// out has just removed.
+  Future<void> finishOnDevice(OpenBill b, {required bool saved}) async {
+    await _prefs.reload();
+    final raw = _prefs.getString(_storageKey);
+    if (raw == null) return;
+    try {
+      final j = jsonDecode(raw) as Map<String, dynamic>;
+      final kept = (j['bills'] as List).cast<Map<String, dynamic>>();
+      if (saved) {
+        kept.removeWhere((x) => x['id'] == b.id);
+      } else {
+        for (final x in kept.where((x) => x['id'] == b.id)) {
+          x['key'] = b.key.value;
+          x['key_fingerprint'] = b.key.fingerprint;
+          if (b.key.fingerprint == null) x['sent_at'] = null;
+        }
+      }
+      await _prefs.setString(_storageKey, jsonEncode(j));
+    } catch (_) {
+      // Unreadable: loading it drops it.
+    }
+  }
+
   void markSent(OpenBill b, DateTime now) {
     b.sentAt = now;
     _changed(touch: false);
