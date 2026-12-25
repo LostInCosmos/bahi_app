@@ -182,12 +182,20 @@ Future<void> reveal(PatrolIntegrationTester $, Finder target) async {
   await $.pump(const Duration(milliseconds: 200));
 }
 
+/// Brings [product]'s whole row on screen: its name can be in view while the
+/// stock number under it is still behind the bottom bar.
+Future<void> _revealRow(PatrolIntegrationTester $, String product) async {
+  await reveal($, find.text(product));
+  await $.tester.ensureVisible(find.ancestor(of: find.text(product), matching: find.byType(Card)).first);
+  await $.pump(const Duration(milliseconds: 300));
+}
+
 /// The stock number shown for [product] on the Inventory list, once its row
 /// is on screen: packs, or tablets when it is sold loose.
 Future<int> stockShown(PatrolIntegrationTester $, String product) async {
   // The row may sit below the fold (the list header grew a button, DAS-231).
   // Already on screen at normal text; scrollTo throws when nothing needs scrolling at large text.
-  await reveal($, find.text(product));
+  await _revealRow($, product);
   final chip = $(Card).containing(product).$(find.textContaining(_stockChip));
   await chip.waitUntilVisible(timeout: const Duration(seconds: 30));
   final text = chip.text!;
@@ -198,7 +206,7 @@ Future<int> stockShown(PatrolIntegrationTester $, String product) async {
 /// refetched when the tab is opened, so the new number can lag by a request.
 /// [unit] is the chip's word after the number ("in stock", "tablets").
 Future<void> waitForStock(PatrolIntegrationTester $, String product, int stock, {String unit = 'in stock'}) async {
-  await reveal($, find.text(product));
+  await _revealRow($, product);
   await $(Card).containing(product).$('$stock $unit').waitUntilVisible(timeout: const Duration(seconds: 30));
 }
 

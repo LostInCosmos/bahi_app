@@ -55,12 +55,19 @@ void main() {
     await openTab($, 'Capture');
 
     await _photograph($);
-    await $('Saved').waitUntilExists(timeout: E2E.billSaved);
+    // Asked of the server: the word "Saved" on screen is also a filter's name.
+    var first = <String, dynamic>{};
+    final until = DateTime.now().add(E2E.billSaved);
+    while (first['invoice_id'] == null && DateTime.now().isBefore(until)) {
+      await $.pump(const Duration(seconds: 1));
+      final res = await ApiClient.instance.get('/invoices/extract');
+      final jobs = (jsonDecode(res.body) as Map)['jobs'] as List;
+      if (jobs.isNotEmpty) first = Map<String, dynamic>.from(jobs.first as Map);
+    }
+    expect(first['invoice_id'], isNotNull, reason: 'the photographed bill was not saved');
     await steps.shot('first-saved');
     // Two server-side copies of one picture: the same bytes cropped the same
     // way, so the fake extractor reads both as the same bill.
-    final res = await ApiClient.instance.get('/invoices/extract');
-    final first = ((jsonDecode(res.body) as Map)['jobs'] as List).first as Map;
     final bytes = await ApiClient.instance.fetchImage(first['source_image'] as String);
     const corners = [Offset2D(0, 0), Offset2D(400, 0), Offset2D(400, 400), Offset2D(0, 400)];
     Future<int> copy() async => ApiClient.instance.submitExtraction(await ApiClient.instance
